@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>控矿游戏 2.0 · 星矿计划</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0a1426;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+    color:#fff;user-select:none}
+  #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 0%,#16243f 0%,#080e1a 70%)}
+  #stage{position:relative;width:1120px;height:630px;
+    overflow:hidden;border-radius:14px;
+    box-shadow:0 24px 80px rgba(0,0,0,.6)}
+  #scene{position:absolute;top:0;left:0;width:1120px;height:630px;
+    transform-origin:0 0}
+  canvas{display:block;width:1120px;height:630px;image-rendering:pixelated}
+
+  /* ---------- 顶部信息 ---------- */
+  #hud{position:absolute;top:0;left:0;right:0;padding:14px 18px;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    pointer-events:none;z-index:10}
+  .pill{background:rgba(8,18,34,.72);border:1px solid rgba(140,200,255,.22);
+    border-radius:12px;padding:8px 14px;backdrop-filter:blur(8px)}
+  .lvname{font-size:13px;letter-spacing:.06em;color:#9fc3e8}
+  .lvname b{color:#fff;font-size:15px;letter-spacing:.02em}
+  .coinrow{display:flex;align-items:center;gap:9px;margin-top:3px}
+  .coin{width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#ffe9a0,#ffc42e 55%,#c98a10);
+    box-shadow:0 0 12px rgba(255,196,46,.55);position:relative}
+  .coin::after{content:"";position:absolute;inset:5px;border-radius:50%;
+    border:1.5px solid rgba(180,120,10,.55)}
+  .coinval{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;
+    letter-spacing:.02em;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .coinval small{font-size:12px;font-weight:400;color:#9fc3e8;margin-left:3px}
+  .hprow{display:flex;align-items:center;gap:7px;margin-top:7px}
+  .hpbar{width:112px;height:7px;background:rgba(255,255,255,.14);border-radius:4px;
+    overflow:hidden}
+  .hpbar i{display:block;height:100%;width:100%;border-radius:4px;
+    background:linear-gradient(90deg,#ff5a5a,#ff9f6b);transition:width .25s ease}
+  .hprow span{font-size:10.5px;color:#ffb0a0;font-variant-numeric:tabular-nums}
+  .goalbox{text-align:right}
+  .goalline{font-size:12px;color:#9fc3e8;letter-spacing:.04em}
+  .goalline b{color:#ffd166;font-size:14px}
+  .goalbar{width:180px;height:8px;background:rgba(255,255,255,.13);border-radius:4px;
+    margin-top:8px;overflow:hidden}
+  .goalbar i{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,#3ddc84,#7ef0b0);transition:width .3s ease}
+
+  /* ---------- 底部矿点 ---------- */
+  #dock{position:absolute;left:0;right:0;bottom:0;padding:0 16px 14px;
+    display:flex;gap:10px;align-items:flex-end;z-index:10}
+  .ore{position:relative;flex:1;min-height:86px;background:rgba(10,22,40,.82);
+    border:1px solid rgba(140,200,255,.2);border-radius:13px;padding:9px 11px;
+    cursor:pointer;transition:.16s;backdrop-filter:blur(10px);overflow:hidden}
+  .ore:hover{border-color:rgba(140,200,255,.5);transform:translateY(-2px)}
+  .ore.locked{opacity:.45;cursor:not-allowed}
+  .ore.locked:hover{transform:none;border-color:rgba(140,200,255,.2)}
+  .ore .top{display:flex;align-items:center;gap:8px}
+  .ore .gem{width:22px;height:22px;flex:0 0 22px}
+  .ore .nm{font-size:14px;font-weight:600}
+  .ore .pz{font-size:10.5px;color:#8fb0d4}
+  .ore .rows{margin-top:7px;display:flex;justify-content:space-between;
+    font-size:11.5px;color:#a8c4e0}
+  .ore .rows b{font-weight:600}
+  .ore .fee{color:#ff9b7a}
+  .ore .gain{color:#5fe6a0}
+  .ore .lockmsg{font-size:11px;color:#ffb26b;margin-top:6px}
+  .ore .prog{position:absolute;left:0;bottom:0;height:3px;width:0;
+    background:linear-gradient(90deg,#3ddc84,#7ef0b0)}
+  .ore.mining{border-color:rgba(61,220,132,.6)}
+  .ore.mining .prog{width:100%;transition:width linear}
+  .tools{display:flex;flex-direction:column;gap:8px;flex:0 0 96px}
+  .tbtn{background:rgba(10,22,40,.82);border:1px solid rgba(140,200,255,.22);
+    border-radius:12px;padding:9px 6px;font-size:12.5px;color:#dbe9f8;
+    cursor:pointer;font-family:inherit;transition:.16s;backdrop-filter:blur(10px)}
+  .tbtn:hover{border-color:rgba(140,200,255,.55);background:rgba(22,40,66,.9)}
+  .tbtn:active{transform:scale(.97)}
+  .tbtn small{display:block;font-size:10px;color:#8fb0d4;margin-top:2px}
+
+  /* ---------- 材料框 ---------- */
+  #matBar{position:absolute;left:0;right:0;bottom:106px;padding:0 16px;z-index:9;
+    display:flex;align-items:center;gap:9px;pointer-events:none}
+  .matlabel{color:#8fb0d4;font-size:11px;letter-spacing:.08em;flex:0 0 auto}
+  #matBarInner{display:flex;gap:7px;flex-wrap:wrap}
+  .matcell{pointer-events:auto;display:flex;align-items:center;gap:6px;
+    background:rgba(8,18,34,.74);border:1px solid rgba(140,200,255,.18);
+    border-radius:9px;padding:5px 7px 5px 9px;font-size:11.5px;
+    backdrop-filter:blur(8px);transition:.15s}
+  .matcell:hover{border-color:rgba(140,200,255,.45)}
+  .matcell b{color:#fff;font-variant-numeric:tabular-nums}
+  .matcell .mname{color:#a8c4e0}
+  .matcell .sellbtn{border:none;background:rgba(255,255,255,.1);color:#9fc3e8;
+    font-family:inherit;font-size:10.5px;padding:3px 7px;border-radius:6px;
+    cursor:pointer;margin-left:2px}
+  .matcell .sellbtn:hover{background:rgba(95,230,160,.28);color:#d8ffe9}
+  .matcell .sellbtn:disabled{opacity:.3;cursor:not-allowed}
+  .matcell.usecell{cursor:pointer;border-color:rgba(255,209,102,.45);
+    background:rgba(255,209,102,.12)}
+  .matcell.usecell:hover{background:rgba(255,209,102,.22)}
+  .matcell .usetip{font-size:9.5px;color:#ffd166;margin-left:2px}
+  .matcell.boostcell{border-color:rgba(95,230,160,.6);color:#5fe6a0;
+    background:rgba(95,230,160,.12)}
+
+  /* ---------- 商店工具格 ---------- */
+  .shopsec{font-size:12px;color:#8fb0d4;letter-spacing:.08em;margin:14px 0 8px;
+    padding-top:11px;border-top:1px solid rgba(140,200,255,.14)}
+  .shopgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:7px}
+  .shopitem{background:rgba(255,255,255,.035);border:1px solid rgba(140,200,255,.14);
+    border-radius:9px;padding:7px 9px;display:flex;flex-direction:column;gap:3px}
+  .shopitem .sn{font-size:12.5px;font-weight:600;display:flex;
+    justify-content:space-between;align-items:center;gap:5px}
+  .shopitem .sn .own{font-size:9.5px;color:#5fe6a0;font-weight:400;white-space:nowrap}
+  .shopitem .sd{font-size:9.5px;color:#8fb0d4;line-height:1.35;min-height:0}
+  .shopitem button{border:none;border-radius:6px;padding:4px;font-family:inherit;
+    font-size:10.5px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.09);
+    color:#c3d6ea}
+  .shopitem button.buy{background:linear-gradient(135deg,#4ef0a0,#2fd8ff);color:#062013}
+  .shopitem.owned{border-color:rgba(95,230,160,.4);background:rgba(95,230,160,.06)}
+
+  .armorline{display:flex;flex-wrap:wrap;gap:7px}
+  .abtn{flex:1;min-width:84px;border:1px solid rgba(140,200,255,.2);
+    background:rgba(255,255,255,.05);color:#c3d6ea;font-family:inherit;
+    font-size:9.5px;padding:5px 7px;border-radius:7px;cursor:pointer;
+    text-align:left;line-height:1.35}
+  .abtn b{display:block;color:#ffd166;font-size:11.5px;margin-top:1px}
+  .abtn:hover{border-color:rgba(140,200,255,.55)}
+  .abtn.on{border-color:rgba(95,230,160,.6);background:rgba(95,230,160,.1);
+    cursor:default}
+  .abtn.on b{color:#5fe6a0}
+  .xbtn{position:absolute;top:12px;right:14px;width:26px;height:26px;border-radius:50%;
+    border:1px solid rgba(140,200,255,.25);background:rgba(255,255,255,.06);
+    color:#9fc3e8;font-size:15px;line-height:1;cursor:pointer;font-family:inherit;
+    padding:0;display:flex;align-items:center;justify-content:center}
+  .xbtn:hover{background:rgba(255,255,255,.15);color:#fff}
+
+  /* ---------- 浮层通用 ---------- */
+  .sheet{position:absolute;inset:0;z-index:30;display:flex;align-items:center;
+    justify-content:center;padding:14px;background:rgba(4,10,20,.78);
+    backdrop-filter:blur(12px)}
+  .sheet.hide{display:none}
+  .card{width:100%;max-width:760px;max-height:100%;overflow-y:auto;
+    background:linear-gradient(180deg,#132138,#0c1729);
+    border:1px solid rgba(140,200,255,.22);border-radius:16px;
+    padding:18px 22px;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  .card::-webkit-scrollbar{width:6px}
+  .card::-webkit-scrollbar-thumb{background:rgba(140,200,255,.25);border-radius:3px}
+  .card h2{font-size:24px;letter-spacing:.03em;margin-bottom:6px}
+  .card h2 em{font-style:normal;color:#ffd166}
+  .card .sub{font-size:12.5px;color:#8fb0d4;letter-spacing:.04em;margin-bottom:20px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .rule{display:flex;gap:9px;background:rgba(255,255,255,.035);
+    border:1px solid rgba(140,200,255,.12);border-radius:10px;padding:9px 11px}
+  .rule .n{flex:0 0 21px;height:21px;border-radius:50%;background:#2f6fd0;
+    font-size:11.5px;font-weight:700;display:flex;align-items:center;
+    justify-content:center;margin-top:1px}
+  .rule .tx{font-size:12px;line-height:1.6;color:#c3d6ea}
+  .rule .tx b{color:#fff}
+  .pricetable{width:100%;border-collapse:collapse;font-size:11px;
+    margin:2px 0 14px}
+  .pricetable th{color:#8fb0d4;font-weight:500;text-align:left;padding:4px 8px;
+    border-bottom:1px solid rgba(140,200,255,.16)}
+  .pricetable td{padding:4.5px 8px;border-bottom:1px solid rgba(140,200,255,.07);
+    color:#d3e3f3}
+  .pricetable td.hi{color:#5fe6a0}
+  .pricetable td.lo{color:#ff9b7a}
+  .btn{display:block;width:100%;padding:11px;border:none;border-radius:11px;
+    font-size:15px;font-weight:700;letter-spacing:.06em;font-family:inherit;
+    cursor:pointer;color:#062013;
+    background:linear-gradient(135deg,#4ef0a0,#2fd8ff);
+    box-shadow:0 8px 26px rgba(47,216,255,.28);transition:.16s}
+  .btn:hover{filter:brightness(1.07)}
+  .btn:active{transform:scale(.985)}
+  .btn.ghost{background:rgba(255,255,255,.07);color:#dbe9f8;
+    box-shadow:none;border:1px solid rgba(140,200,255,.28)}
+  .btnrow{display:flex;gap:10px}
+  .btnrow .btn{width:auto;flex:1;white-space:nowrap}
+
+  /* ---------- 商店 ---------- */
+  .gearhead{display:flex;justify-content:space-between;align-items:center;
+    background:rgba(255,255,255,.04);border-radius:10px;padding:9px 13px;
+    margin-bottom:10px}
+  .gearhead .gname{font-size:16px;font-weight:700;color:#ffd166}
+  .gearhead .gsub{font-size:10.5px;color:#8fb0d4;margin-top:2px}
+  .gearhead .gmul{font-size:21px;font-weight:700;color:#5fe6a0}
+  .gearhead .gmul small{font-size:11px;color:#8fb0d4;font-weight:400;display:block;
+    text-align:right}
+  .gaingrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:8px;margin-bottom:16px}
+  .gain{background:rgba(255,255,255,.03);border-radius:9px;padding:9px 10px;
+    font-size:11px}
+  .gain .g{color:#8fb0d4}
+  .gain .v{color:#5fe6a0;font-weight:600;margin-top:2px}
+
+  /* ---------- 首饰工坊 ---------- */
+  .matrow{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+  .mat{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.04);
+    border-radius:8px;padding:6px 10px;font-size:11.5px;color:#c3d6ea}
+  .mat b{color:#fff}
+  .mat.empty{opacity:.34}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 9px}
+  .craftlist{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+  .craft{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.035);
+    border:1px solid rgba(140,200,255,.14);border-radius:10px;padding:8px 12px}
+  .craft.can{border-color:rgba(95,230,160,.45);background:rgba(95,230,160,.07)}
+  .craft .cn{flex:1;min-width:0}
+  .craft .cn .n{font-size:14.5px;font-weight:600}
+  .craft .cn .r{font-size:11px;color:#8fb0d4;margin-top:4px;line-height:1.6}
+  .craft .pr{font-size:15px;font-weight:700;color:#ffd166;text-align:right;
+    font-variant-numeric:tabular-nums}
+  .craft .pr small{display:block;font-size:10px;color:#8fb0d4;font-weight:400}
+  .craft button{padding:8px 15px;border-radius:9px;border:none;font-family:inherit;
+    font-size:12.5px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.08);
+    color:#6a7f96;white-space:nowrap}
+  .craft button.ok{background:linear-gradient(135deg,#4ef0a0,#2fd8ff);color:#062013}
+
+  .craftbusy{background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35);
+    border-radius:10px;padding:10px 13px;margin-bottom:9px;font-size:12px;color:#ffd166}
+  .craftbusy .cbar{height:5px;background:rgba(255,255,255,.15);border-radius:3px;
+    margin-top:7px;overflow:hidden}
+  .craftbusy .cbar i{display:block;height:100%;width:0;
+    background:linear-gradient(90deg,#ffd166,#ff9f43);border-radius:3px}
+  .jewelrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.035);
+    border:1px solid rgba(140,200,255,.14);border-radius:10px;padding:9px 12px;
+    margin-bottom:8px;flex-wrap:wrap}
+  .jewelrow .jn{font-size:13px;font-weight:600;flex:1;min-width:96px}
+  .jewelrow .jn small{color:#8fb0d4;font-weight:400;font-size:11px;margin-left:5px}
+  .mbtn{border:1px solid rgba(140,200,255,.25);background:rgba(255,255,255,.05);
+    color:#c3d6ea;font-family:inherit;font-size:10px;padding:4px 8px;
+    border-radius:7px;cursor:pointer;line-height:1.35;text-align:center}
+  .mbtn b{display:block;color:#ffd166;font-size:12px}
+  .mbtn:hover{border-color:rgba(95,230,160,.65);background:rgba(95,230,160,.13)}
+
+  /* ---------- 结算 ---------- */
+  .result{text-align:center}
+  .result .big{font-size:40px;font-weight:800;letter-spacing:.04em;margin:6px 0 10px}
+  .result .big.win{color:#5fe6a0;text-shadow:0 0 30px rgba(95,230,160,.4)}
+  .result .big.lose{color:#ff8a6b}
+  .starrow{font-size:34px;letter-spacing:8px;color:#ffd166;margin:6px 0 14px}
+  .statline{display:flex;justify-content:center;gap:26px;font-size:13px;
+    color:#9fc3e8;margin-bottom:20px}
+  .statline b{color:#fff;font-size:17px;display:block;margin-top:3px}
+
+  /* ---------- 提示 ---------- */
+  #toast{position:absolute;left:50%;top:18%;transform:translateX(-50%) translateY(6px);
+    background:rgba(8,18,34,.92);border:1px solid rgba(140,200,255,.3);
+    padding:10px 20px;border-radius:10px;font-size:13.5px;opacity:0;
+    pointer-events:none;transition:.25s;z-index:40;white-space:nowrap}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:768px) and (orientation:portrait){
+    #rotateTip{display:block}
+  }
+  #rotateTip{display:none;position:fixed;top:10px;left:50%;
+    transform:translateX(-50%);background:rgba(255,209,102,.94);color:#3a2a00;
+    padding:6px 15px;border-radius:20px;font-size:12px;z-index:99;
+    box-shadow:0 6px 20px rgba(0,0,0,.3)}
+
+  @media (max-width:720px){
+    #dock{padding:0 8px 8px;gap:6px}
+    .ore{padding:7px 8px;border-radius:10px}
+    .ore .nm{font-size:12px}
+    .ore .pz,.ore .rows{font-size:10px}
+    .tools{flex:0 0 70px;gap:6px}
+    .tbtn{font-size:11px;padding:7px 4px}
+    .card{padding:18px 16px;border-radius:14px}
+    .card h2{font-size:20px}
+    .rules{grid-template-columns:1fr}
+    .coinval{font-size:18px}
+    .goalbar{width:110px}
+    .gaingrid{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="rotateTip">横过手机，画面更大</div>
+  <div id="stage">
+   <div id="scene">
+    <canvas id="cv"></canvas>
+
+    <div id="hud">
+      <div class="pill">
+        <div class="lvname">第 <b id="lvNum">1</b> 关 · <b id="lvName">翠绿星球</b></div>
+        <div class="coinrow">
+          <div class="coin"></div>
+          <div class="coinval"><span id="coins">0</span><small>金币</small></div>
+        </div>
+        <div class="hprow">
+          <div class="hpbar"><i id="hpBar"></i></div>
+          <span id="hpTxt">50 / 50</span>
+        </div>
+      </div>
+      <div class="pill goalbox">
+        <div class="goalline">目标 <b id="goalTxt">500</b> 金币</div>
+        <div class="goalbar"><i id="goalBar"></i></div>
+        <div class="goalline" style="margin-top:7px;font-size:11px">
+          材料 <span id="storeTxt">0</span> 斤
+        </div>
+      </div>
+    </div>
+
+    <div id="matBar"><span class="matlabel">材料</span><div id="matBarInner"></div></div>
+
+    <div id="dock">
+      <div id="oreList" style="display:flex;gap:10px;flex:1"></div>
+      <div class="tools">
+        <button class="tbtn" id="btnShop">装备<small id="gearTag">铁镐 Lv.1</small></button>
+        <button class="tbtn" id="btnCraft">首饰<small id="craftTag">可做 0 件</small></button>
+      </div>
+    </div>
+
+   </div>
+
+    <!-- 规则页 -->
+    <div class="sheet" id="sheetRules">
+      <div class="card">
+        <h2>控矿游戏 <em>2.0</em></h2>
+        <div class="sub">星矿计划 · 六颗星球的挖矿生意</div>
+        <div class="rules">
+          <div class="rule"><div class="n">1</div><div class="tx">点下面的<b>矿石卡片</b>，交一笔进场费，就能挖一次矿。挖一次要 2 秒。</div></div>
+          <div class="rule"><div class="n">2</div><div class="tx">矿石挖出来<b>当场换成金币</b>，不用再去卖。同时每种矿会留下一份<b>材料</b>。</div></div>
+          <div class="rule"><div class="n">3</div><div class="tx">画面下方是<b>材料框</b>，随时能看到每种矿剩多少。点"卖"直接换钱，攒着可以做首饰。</div></div>
+          <div class="rule"><div class="n">4</div><div class="tx">点<b>首饰</b>把材料做成戒指、耳环、王冠，一件卖的价比原料贵好几倍。</div></div>
+          <div class="rule"><div class="n">5</div><div class="tx">点<b>装备</b>能买枪、弓、火药、炸弹、飞行摩托。枪和弓每挖一次要耗子弹和箭。</div></div>
+          <div class="rule"><div class="n">6</div><div class="tx">在最短时间里攒够<b>目标金币</b>就过关。一共六关，越往后矿越值钱。</div></div>
+        </div>
+        <table class="pricetable" id="priceTable">
+          <thead><tr><th>矿石</th><th>一斤卖</th><th>进一次</th><th>一次能挖</th><th>一次入账</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button class="btn" id="btnStart">开始挖矿</button>
+      </div>
+    </div>
+
+    <!-- 商店 -->
+    <div class="sheet hide" id="sheetShop">
+      <div class="card" style="max-width:620px;position:relative">
+        <button class="xbtn" id="btnCloseShop">&times;</button>
+        <h2>装备与道具</h2>
+        <div class="sub">升级装备提高产量，买工具让你挖得更快、更多</div>
+        <div class="gearhead">
+          <div>
+            <div class="gname" id="gearName">铁镐 Lv.1</div>
+            <div class="gsub" id="gearNext">下一级：铜铲 Lv.2</div>
+          </div>
+          <div class="gmul"><span id="gearMul">×1.0</span><small>产量倍率</small></div>
+        </div>
+        <div class="btnrow" style="margin-bottom:2px">
+          <button class="btn" id="btnUpgrade">升级</button>
+          <button class="btn ghost" id="btnSellGear">卖装备</button>
+          <button class="btn ghost" id="btnHeal">住院</button>
+          <button class="btn ghost" id="btnQuit">退出</button>
+        </div>
+        <div class="shopsec">枪 · 一次只能装一把</div>
+        <div class="armorline" id="gunGrid"></div>
+        <div class="shopsec">工具与补给</div>
+        <div class="shopgrid" id="toolGrid"></div>
+        <div class="shopsec">护甲与家门</div>
+        <div class="armorline" id="armorGrid"></div>
+      </div>
+    </div>
+
+    <!-- 首饰工坊 -->
+    <div class="sheet hide" id="sheetCraft">
+      <div class="card" style="max-width:660px">
+        <h2>首饰工坊</h2>
+        <div class="sub">每挖一次，矿石会留下一份材料。材料做成首饰再卖，比直接卖矿石值钱得多</div>
+        <div class="matrow" id="matRow"></div>
+        <div class="shopsec" id="jewelSec" style="display:none">首饰库存 · 挑出价高的卖</div>
+        <div id="jewelList"></div>
+        <div class="craftlist" id="craftList"></div>
+        <button class="btn ghost" id="btnCloseCraft">关闭</button>
+      </div>
+    </div>
+
+    <!-- 结算 -->
+    <div class="sheet hide" id="sheetResult">
+      <div class="card" style="max-width:520px">
+        <div class="result">
+          <div class="big win" id="resTitle">过关</div>
+          <div class="starrow" id="resStars">★★★</div>
+          <div class="statline">
+            <div>用时<b id="resTime">0 秒</b></div>
+            <div>挖矿次数<b id="resTimes">0 次</b></div>
+            <div>金币<b id="resCoins">0</b></div>
+          </div>
+          <div class="btnrow">
+            <button class="btn" id="btnNext">重玩</button>
+            <button class="btn ghost" id="btnExit" style="flex:0 0 120px">退出</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============================================================
+     一、数据
+     ============================================================ */
+
+  var ORES = {
+    green:  { key:'green',  name:'绿宝石', price:20,  yld:3.0, fee:10,  need:1,
+              color:'#3ddc84', dark:'#177a49', light:'#9cf5c6' },
+    yellow: { key:'yellow', name:'黄宝石', price:30,  yld:2.2, fee:25,  need:1,
+              color:'#ffd166', dark:'#a8760f', light:'#ffeaa8' },
+    blue:   { key:'blue',   name:'蓝宝石', price:40,  yld:1.8, fee:45,  need:2,
+              color:'#4a86ef', dark:'#1d3f96', light:'#9dc0ff' },
+    ice:    { key:'ice',    name:'冰晶石', price:50,  yld:1.5, fee:55,  need:3,
+              color:'#7fd4ff', dark:'#2b7fa8', light:'#d3f2ff' },
+    red:    { key:'red',    name:'红宝石', price:400, yld:0.8, fee:65,  need:4,
+              color:'#ff5a5a', dark:'#9e2222', light:'#ffb0b0' },
+    iron:   { key:'iron',   name:'星铁矿', price:600, yld:1.5, fee:300, need:5,
+              color:'#a9b6c6', dark:'#5b6676', light:'#dde6f0' }
+  };
+
+  var GEARS = [
+    { name:'铁镐',     mul:1.0 },
+    { name:'铜铲',     mul:1.8 },
+    { name:'合金枪',   mul:2.6 },
+    { name:'钻头弓',   mul:3.4 },
+    { name:'火药钻',   mul:4.2 },
+    { name:'星际钻头', mul:5.0 }
+  ];
+  var UPGRADE_COST = [200, 600, 1600, 4000, 10000];
+
+  var LEVELS = [
+    { n:1, name:'翠绿星球', goal:1000,  coins:100,   cap:60,
+      ores:['green','yellow'] },
+    { n:2, name:'深蓝矿带', goal:3000,  coins:300,   cap:80,
+      ores:['green','yellow','blue'] },
+    { n:3, name:'冰晶之环', goal:8000,  coins:800,   cap:110,
+      ores:['yellow','blue','ice'] },
+    { n:4, name:'赤红裂谷', goal:20000, coins:2000,  cap:150,
+      ores:['blue','ice','red'] },
+    { n:5, name:'星铁废墟', goal:50000, coins:5000,  cap:200,
+      ores:['ice','red','iron'] },
+    { n:6, name:'星际之门', goal:120000, coins:12000, cap:280,
+      ores:['red','iron','green'] }
+  ];
+
+  // 首饰配方。耳环是克峰定的（铁 1 斤 + 蓝宝石 1 斤），其余四个先按矿石价值补的，待他确认
+  // time = 制作需要的秒数
+  var CRAFTS = [
+    { id:'ring',     name:'宝石戒指', recipe:{ green:2, yellow:1 },  fee:60,  price:300,  time:6 },
+    { id:'necklace', name:'宝石项链', recipe:{ yellow:1, ice:1 },    fee:100, price:600,  time:8 },
+    { id:'bracelet', name:'宝石手镯', recipe:{ blue:1, ice:1 },      fee:120, price:600,  time:10 },
+    { id:'earring',  name:'宝石耳环', recipe:{ iron:1, blue:1 },     fee:200, price:1400, time:15 },
+    { id:'crown',    name:'矿工王冠', recipe:{ red:1, iron:1 },      fee:500, price:3600, time:25 }
+  ];
+
+  // 商家池。每次开局或每次打开工坊，随机抽 4 家，报价也会浮动
+  var MERCHANT_POOL = [
+    { id:'m1', name:'星光珠宝行', pref:{ ring:1.25, necklace:0.9,  bracelet:0.85, earring:0.9,  crown:0.95 } },
+    { id:'m2', name:'老张回收铺', pref:{ ring:0.85, necklace:1.25, bracelet:0.95, earring:0.85, crown:0.9  } },
+    { id:'m3', name:'银河拍卖行', pref:{ ring:0.9,  necklace:0.85, bracelet:1.3,  earring:1.25, crown:1.1  } },
+    { id:'m4', name:'城南金铺',   pref:{ ring:1.1,  necklace:1.0,  bracelet:0.9,  earring:1.05, crown:1.15 } },
+    { id:'m5', name:'老王典当',   pref:{ ring:0.95, necklace:0.95, bracelet:1.1,  earring:0.95, crown:1.0  } },
+    { id:'m6', name:'星际交易所', pref:{ ring:1.05, necklace:1.15, bracelet:1.0,  earring:1.1,  crown:1.2  } },
+    { id:'m7', name:'翠玉轩',     pref:{ ring:1.2,  necklace:1.05, bracelet:1.05, earring:1.15, crown:1.05 } }
+  ];
+
+  // 工具与补给。价格沿用克峰设计稿：子弹 5 元 10 发、箭 10 元一支（这里调低到 1 元）、
+  // 火药 10 元、炸弹、油 30 元一斤
+  var TOOLS = [
+    { id:'gun',  name:'枪',       price:200, desc:'产量 ×1.3，耗 1 发子弹' },
+    { id:'bow',  name:'弓',       price:160, desc:'产量 ×1.2，耗 1 支箭' },
+    { id:'moto', name:'飞行摩托', price:600, desc:'挖矿 2 秒变 0.5 秒' }
+  ];
+
+  var SUPPLY = [
+    { id:'bullet',  name:'子弹',     price:5,   qty:10, unit:'发', desc:'枪的弹药，10 发' },
+    { id:'arrow',   name:'箭',       price:5,   qty:5,  unit:'支', desc:'弓的弹药，5 支' },
+    { id:'powder1', name:'普通火药', price:20,  qty:1,  unit:'份', desc:'下次挖矿 ×2', boost:2 },
+    { id:'powder2', name:'强力火药', price:50,  qty:1,  unit:'份', desc:'下次挖矿 ×3', boost:3 },
+    { id:'powder3', name:'高档火药', price:120, qty:1,  unit:'份', desc:'下次挖矿 ×5', boost:5 },
+    { id:'bomb',    name:'炸弹',     price:400, qty:1,  unit:'个', desc:'下次挖矿 ×4', boost:4 },
+    { id:'oil',     name:'油',       price:30,  qty:1,  unit:'斤', desc:'摩托燃料，跑 10 次' }
+  ];
+
+  // 防弹衣：按克峰设计稿，防护点数就是能挡下的子弹数
+  var ARMORS = [
+    { id:'a1', name:'轻型防弹衣', price:300,  dur:50,  desc:'能挡 50 发子弹' },
+    { id:'a2', name:'重型防弹衣', price:800,  dur:100, desc:'能挡 100 发子弹' },
+    { id:'a3', name:'军用护甲',   price:2000, dur:150, desc:'能挡 150 发子弹' }
+  ];
+
+  // 上门打你的四种兵。血量 = 要打几枪才死（克峰定的数）
+  var SOLDIERS = [
+    { id:'red', name:'红士兵', hp:10, dmg:2,  interval:1.4, reward:140,
+      coat:'#c0392b', trim:'#7a1f16', gear:'rifle' },
+    { id:'inf', name:'普通兵', hp:10, dmg:2,  interval:1.5, reward:120,
+      coat:'#6b7a4a', trim:'#3f4a2c', gear:'rifle' },
+    { id:'mg',  name:'机枪兵', hp:20, dmg:1,  interval:1.0, reward:220,
+      coat:'#556070', trim:'#333c48', gear:'mg' },
+    { id:'fl',  name:'喷火兵', hp:17, dmg:1,  interval:4.5, reward:260,
+      coat:'#a8502a', trim:'#6b2f16', gear:'flame' },
+    { id:'rk',  name:'火箭兵', hp:23, dmg:10, interval:9.0, reward:400,
+      coat:'#6a4a6a', trim:'#3d2a3d', gear:'rocket' }
+  ];
+
+  // 出场时间表。游戏里 1 分钟 = 现实 10 秒，所以第 5 分钟 = 第 50 秒
+  var WAVES = [
+    { at: 50,  types:['red'],             msg:'第 5 分钟：红士兵冲上来了' },
+    { at: 60,  types:['fl'],              msg:'第 6 分钟：喷火兵上来了' },
+    { at: 70,  types:['mg'],              msg:'第 7 分钟：机枪兵上来了' },
+    { at: 100, types:['rk'],              msg:'第 10 分钟：来了个火箭兵' },
+    { at: 130, types:['red','fl','mg'],   msg:'一队人又压上来了' },
+    { at: 170, types:['red','mg','rk'],   msg:'又来一队，小心火箭弹' }
+  ];
+
+  // 玩家的枪。射速按克峰说的每分钟 50 发打底（1.2 秒一发），好枪更快
+  var GUNS = [
+    { id:'pistol', name:'手枪', price:400,  cd:1.2,  mag:12, dmg:1 },
+    { id:'rifle',  name:'步枪', price:1200, cd:0.86, mag:30, dmg:1 },
+    { id:'mg',     name:'机枪', price:2600, cd:0.6,  mag:40, dmg:1 }
+  ];
+  var DOORS = [
+    { id:'d1', name:'木门',   price:200,  dur:10,  desc:'10 防护点，能救 10 次' },
+    { id:'d2', name:'铁门',   price:600,  dur:50,  desc:'50 防护点，能救 50 次' },
+    { id:'d3', name:'合金门', price:1500, dur:100, desc:'100 防护点，能救 100 次' }
+  ];
+
+  var MINE_MS = 2000;
+
+  /* ============================================================
+     二、状态
+     ============================================================ */
+
+  var S = {
+    level: 0,
+    coins: 0,
+    gear: 0,
+    store: {},
+    capacity: 60,
+    mining: null,
+    startAt: 0,
+    mineCount: 0,
+    started: false,
+    paused: false,
+    resultShown: false,
+    owned: {},
+    ammo: {},
+    boost: 1,
+    hp: 50,
+    maxHp: 50,
+    armor: null,
+    door: null,
+    craftQ: null,
+    jewelry: {},
+    merchants: [],
+    nextWave: 22,
+    waveIdx: 0,
+    elapsed: 0,
+    nextWaveAt: 50,
+    indoors: false,
+    soldiers: [],
+    gun: null,
+    gunsOwned: {},
+    mag: 0,
+    fireCd: 0
+  };
+
+  // 随机抽 4 家商家，报价带浮动
+  function rollMerchants(){
+    var pool = MERCHANT_POOL.slice();
+    var picked = [];
+    for (var i = 0; i < 4 && pool.length; i++){
+      var k = Math.floor(Math.random() * pool.length);
+      picked.push(pool.splice(k, 1)[0]);
+    }
+    S.merchants = picked.map(function(mm){
+      var price = {};
+      for (var j = 0; j < CRAFTS.length; j++){
+        var c = CRAFTS[j];
+        var f = 0.82 + Math.random() * 0.44;
+        price[c.id] = Math.round(c.price * (mm.pref[c.id] || 1) * f);
+      }
+      return { id: mm.id, name: mm.name, price: price };
+    });
+  }
+
+  var particles = [];
+  var floaters = [];
+  var skyT = 0;
+  var shakeT = 0;
+
+  function levelConf(){ return LEVELS[S.level]; }
+  function gearMul(){ return GEARS[S.gear].mul; }
+
+  function startLevel(idx, fresh){
+    S.level = idx;
+    var L = LEVELS[idx];
+
+    // fresh = 全新开局；否则带着上一关的家当继续
+    if (fresh){
+      S.coins = L.coins;
+      S.gear = 0;
+      S.owned = {};
+      S.ammo = { bullet:0, arrow:0, powder:0, bomb:0, oil:0 };
+      S.armor = null;
+      S.door = null;
+      S.store = {};
+      S.jewelry = {};
+      S.hp = 50;
+      S.maxHp = 50;
+      S.gun = null;
+      S.mag = 0;
+      S.gunsOwned = {};
+    } else {
+      // 装备、护甲、材料、金币全部带走，血补满
+      S.hp = S.maxHp;
+    }
+
+    S.capacity = L.cap;
+    S.mining = null;
+    S.mineCount = 0;
+    S.startAt = performance.now();
+    S.started = true;
+    S.paused = false;
+    S.resultShown = false;
+    S.boost = 1;
+    S.craftQ = null;
+    S.nextWave = 22;
+    S.waveIdx = 0;
+    S.elapsed = 0;
+    S.nextWaveAt = 50;
+    S.indoors = false;
+    S.soldiers = [];
+    S.fireCd = 0;
+    particles.length = 0;
+    floaters.length = 0;
+    rollMerchants();
+    syncHud();
+    renderDock();
+    renderMats();
+    closeAllSheets();
+  }
+
+  /* ============================================================
+     三、工具函数
+     ============================================================ */
+
+  function storeTotal(){
+    var t = 0;
+    for (var k in S.store) t += S.store[k];
+    return Math.round(t * 10) / 10;
+  }
+  function storeValue(){
+    var v = 0;
+    for (var k in S.store) v += S.store[k] * ORES[k].price;
+    return Math.round(v);
+  }
+  function fmt(n){
+    if (n >= 10000) return (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1) + '万';
+    return Math.round(n).toLocaleString('zh-CN');
+  }
+  function toolMul(){
+    var m = 1;
+    if (S.owned.gun && (S.ammo.bullet || 0) > 0) m *= 1.3;
+    if (S.owned.bow && (S.ammo.arrow || 0) > 0) m *= 1.2;
+    return m * (S.boost || 1);
+  }
+  function oreGain(k){
+    return Math.round(ORES[k].yld * gearMul() * toolMul() * 10) / 10;
+  }
+  function mineMs(){
+    return (S.owned.moto && (S.ammo.oil || 0) >= 0.1) ? 500 : MINE_MS;
+  }
+  function oreNet(k){
+    var o = ORES[k];
+    return Math.round((o.yld * gearMul() * o.price - o.fee));
+  }
+
+  /* ============================================================
+     四、画布与场景
+     ============================================================ */
+
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var W = 960, H = 540, dpr = 1;
+
+  function resize(){
+    var box = document.getElementById('stage');
+    var scene = document.getElementById('scene');
+
+    // 舞台按窗口取最大 16:9，画面与界面一起缩放，保证任何屏幕都不溢出
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var sw = Math.min(1120, vw - 24);
+    var sh = sw * 9 / 16;
+    if (sh > vh - 24){ sh = vh - 24; sw = sh * 16 / 9; }
+    box.style.width = Math.round(sw) + 'px';
+    box.style.height = Math.round(sh) + 'px';
+    scene.style.transform = 'scale(' + (sw / 1120) + ')';
+
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(1120 * dpr);
+    cv.height = Math.round(630 * dpr);
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize);
+
+  function px(x, y, w, h, c){
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  // 天空：上浅蓝 → 下深蓝
+  function drawSky(){
+    var g = ctx.createLinearGradient(0, 0, 0, 420);
+    g.addColorStop(0, '#bfe9ff');
+    g.addColorStop(0.35, '#7cc0ee');
+    g.addColorStop(0.68, '#3a6fb8');
+    g.addColorStop(1, '#1b3a70');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, 420);
+
+    // 太阳
+    var sx = 596, sy = 88;
+    var sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 110);
+    sg.addColorStop(0, 'rgba(255,246,200,.95)');
+    sg.addColorStop(0.25, 'rgba(255,226,140,.55)');
+    sg.addColorStop(1, 'rgba(255,220,120,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sx, sy, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff6cf';
+    ctx.beginPath(); ctx.arc(sx, sy, 30, 0, Math.PI * 2); ctx.fill();
+
+    // 星星（天空深处）
+    for (var i = 0; i < 26; i++){
+      var sxp = (i * 137.5) % W;
+      var syp = 30 + ((i * 53) % 150);
+      var tw = 0.35 + 0.35 * Math.sin(skyT * 2 + i);
+      ctx.fillStyle = 'rgba(255,255,255,' + tw.toFixed(2) + ')';
+      ctx.fillRect(sxp, syp, 2, 2);
+    }
+  }
+
+  // 云
+  function drawCloud(x, y, s, a){
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#ffffff';
+    var parts = [[0,0,44,20],[26,-12,40,26],[56,0,38,20],[18,6,52,16]];
+    for (var i = 0; i < parts.length; i++){
+      var p = parts[i];
+      roundRectPx(x + p[0] * s, y + p[1] * s, p[2] * s, p[3] * s, 9 * s);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function roundRectPx(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // 远山
+  function drawMountains(){
+    ctx.fillStyle = '#35618f';
+    ctx.beginPath();
+    ctx.moveTo(0, 400);
+    ctx.lineTo(90, 300);
+    ctx.lineTo(170, 356);
+    ctx.lineTo(268, 262);
+    ctx.lineTo(370, 358);
+    ctx.lineTo(452, 306);
+    ctx.lineTo(540, 400);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#27497b';
+    ctx.beginPath();
+    ctx.moveTo(430, 400);
+    ctx.lineTo(560, 318);
+    ctx.lineTo(650, 372);
+    ctx.lineTo(760, 292);
+    ctx.lineTo(880, 380);
+    ctx.lineTo(960, 336);
+    ctx.lineTo(960, 400);
+    ctx.closePath(); ctx.fill();
+
+    // 山顶积雪
+    ctx.fillStyle = 'rgba(220,240,255,.5)';
+    ctx.beginPath();
+    ctx.moveTo(268, 262); ctx.lineTo(288, 288); ctx.lineTo(248, 288);
+    ctx.closePath(); ctx.fill();
+
+    // 中景丘陵
+    ctx.fillStyle = '#2f6b3f';
+    ctx.beginPath();
+    ctx.moveTo(0, 400);
+    ctx.quadraticCurveTo(120, 356, 250, 400);
+    ctx.lineTo(0, 400);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(700, 400);
+    ctx.quadraticCurveTo(830, 352, 960, 400);
+    ctx.lineTo(960, 400);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // 草地
+  function drawGround(){
+    var g = ctx.createLinearGradient(0, 396, 0, 540);
+    g.addColorStop(0, '#5fbf4e');
+    g.addColorStop(0.18, '#47a13b');
+    g.addColorStop(1, '#2f6f2c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 396, W, 144);
+
+    // 草皮亮边
+    px(0, 396, W, 7, '#7fd96a');
+    px(0, 403, W, 4, '#3f8f36');
+
+    // 草叶
+    for (var i = 0; i < 90; i++){
+      var x = (i * 37 + 11) % W;
+      var y = 402 + ((i * 61) % 130);
+      var hgt = 5 + (i % 4) * 2;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(120,220,105,.55)' : 'rgba(46,120,44,.45)';
+      ctx.fillRect(x, y, 2, hgt);
+    }
+
+    // 土层
+    px(0, 500, W, 40, '#4a3728');
+    px(0, 500, W, 4, '#6b503a');
+    for (var j = 0; j < 40; j++){
+      var rx = (j * 53) % W, ry = 512 + (j * 29) % 24;
+      px(rx, ry, 6, 4, 'rgba(0,0,0,.16)');
+    }
+  }
+
+  // 地平线薄雾
+  function drawHaze(){
+    var fg = ctx.createLinearGradient(0, 368, 0, 442);
+    fg.addColorStop(0, 'rgba(150,190,235,0)');
+    fg.addColorStop(0.34, 'rgba(150,190,235,.17)');
+    fg.addColorStop(1, 'rgba(150,190,235,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 368, W, 74);
+  }
+
+  // 连接矿洞与房子的小路
+  function drawPath(){
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(300, 412);
+    ctx.quadraticCurveTo(450, 446, 664, 426);
+    ctx.lineTo(664, 448);
+    ctx.quadraticCurveTo(450, 466, 296, 434);
+    ctx.closePath();
+    ctx.fillStyle = '#c9a874';
+    ctx.fill();
+
+    // 路面颗粒
+    ctx.fillStyle = 'rgba(120,86,48,.35)';
+    for (var i = 0; i < 26; i++){
+      var x = 300 + (i * 43) % 340;
+      var y = 424 + (i * 17) % 22;
+      ctx.fillRect(x, y, 4, 3);
+    }
+    ctx.restore();
+  }
+
+  // 红砖房
+  function drawHouse(){
+    var hx = 640, hy = 250, hw = 250, hh = 150;
+
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath();
+    ctx.ellipse(hx + hw / 2, 404, hw * 0.56, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 墙体
+    px(hx, hy, hw, hh, '#c0392b');
+    // 砖纹
+    for (var row = 0; row < 10; row++){
+      var ry = hy + row * 15;
+      px(hx, ry, hw, 1.5, 'rgba(120,32,22,.55)');
+      var offset = (row % 2) * 22;
+      for (var col = 0; col < 7; col++){
+        var bx = hx + offset + col * 44;
+        if (bx > hx && bx < hx + hw){
+          px(bx, ry, 1.5, 15, 'rgba(120,32,22,.55)');
+        }
+      }
+    }
+    // 墙顶高光
+    px(hx, hy, hw, 3, 'rgba(255,180,160,.35)');
+
+    // 屋顶
+    ctx.fillStyle = '#8b2f24';
+    ctx.beginPath();
+    ctx.moveTo(hx - 22, hy + 2);
+    ctx.lineTo(hx + hw / 2, hy - 74);
+    ctx.lineTo(hx + hw + 22, hy + 2);
+    ctx.closePath(); ctx.fill();
+    // 瓦纹
+    ctx.strokeStyle = 'rgba(90,26,18,.55)';
+    ctx.lineWidth = 2;
+    for (var k = 1; k <= 4; k++){
+      var t = k / 5;
+      ctx.beginPath();
+      ctx.moveTo(hx - 22 + (hw / 2 + 22) * t, hy + 2 - 76 * t);
+      ctx.lineTo(hx + hw + 22 - (hw / 2 + 22) * t, hy + 2 - 76 * t);
+      ctx.stroke();
+    }
+    // 屋脊高光
+    ctx.strokeStyle = 'rgba(220,120,100,.5)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(hx + hw / 2, hy - 74);
+    ctx.lineTo(hx + hw + 20, hy + 2);
+    ctx.stroke();
+
+    // 烟囱
+    px(hx + hw - 62, hy - 62, 26, 44, '#8d8d95');
+    px(hx + hw - 62, hy - 62, 26, 6, '#b5b5bd');
+    px(hx + hw - 58, hy - 36, 18, 18, 'rgba(40,40,48,.45)');
+    // 烟
+    for (var s = 0; s < 4; s++){
+      var sy2 = hy - 70 - s * 17 + Math.sin(skyT * 1.4 + s) * 3;
+      var sr = 5 + s * 2.4;
+      ctx.fillStyle = 'rgba(226,236,248,' + (0.3 - s * 0.06) + ')';
+      ctx.beginPath();
+      ctx.arc(hx + hw - 49 + Math.sin(skyT + s) * 6, sy2, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 窗户（黄色光）
+    function window_(wx, wy, ww, wh){
+      var wg = ctx.createRadialGradient(wx + ww / 2, wy + wh / 2, 4,
+        wx + ww / 2, wy + wh / 2, ww * 1.25);
+      wg.addColorStop(0, 'rgba(255,209,102,.45)');
+      wg.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx - ww * 0.4, wy - wh * 0.4, ww * 1.8, wh * 1.8);
+
+      px(wx, wy, ww, wh, '#ffd166');
+      px(wx, wy, ww, 3, '#fff0bd');
+      // 窗框
+      px(wx - 3, wy - 3, ww + 6, 3, '#6b3a2a');
+      px(wx - 3, wy + wh, ww + 6, 3, '#6b3a2a');
+      px(wx - 3, wy, 3, wh, '#6b3a2a');
+      px(wx + ww, wy, 3, wh, '#6b3a2a');
+      px(wx + ww / 2 - 1.5, wy, 3, wh, '#6b3a2a');
+      px(wx, wy + wh / 2 - 1.5, ww, 3, '#6b3a2a');
+      // 玻璃反光
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      ctx.beginPath();
+      ctx.moveTo(wx + 5, wy + wh - 6);
+      ctx.lineTo(wx + 17, wy + 5);
+      ctx.lineTo(wx + 24, wy + 5);
+      ctx.lineTo(wx + 12, wy + wh - 6);
+      ctx.closePath(); ctx.fill();
+    }
+    window_(hx + 34, hy + 32, 54, 52);
+    window_(hx + hw - 88, hy + 32, 54, 52);
+
+    // 门（黑色，内部更黑）
+    var dx = hx + hw / 2 - 32;
+    px(dx - 4, hy + 62, 72, 92, '#4a2a20');
+    px(dx, hy + 66, 64, 88, '#101014');
+    // 门内微光
+    var dg = ctx.createLinearGradient(0, hy + 66, 0, hy + 154);
+    dg.addColorStop(0, 'rgba(255,196,90,.16)');
+    dg.addColorStop(1, 'rgba(255,196,90,0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(dx, hy + 66, 64, 88);
+    // 门把手
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.arc(dx + 52, hy + 112, 3.4, 0, Math.PI * 2); ctx.fill();
+
+    // 门口台阶
+    px(dx - 12, 398, 88, 8, '#8d8d95');
+    px(dx - 18, 406, 100, 6, '#6f6f78');
+
+    // 墙上挂牌（黄色）
+    px(hx + 20, hy + 100, 74, 34, '#ffd166');
+    px(hx + 20, hy + 100, 74, 3, '#fff0bd');
+    ctx.fillStyle = '#6b3a2a';
+    ctx.font = 'bold 13px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('矿工之家', hx + 57, hy + 122);
+    ctx.textAlign = 'left';
+  }
+
+  // 矿洞
+  // ---- 本关的矿洞布局：一个矿洞只出一种矿 ----
+  function caveLayout(){
+    var keys = levelConf().ores;
+    var n = keys.length;
+    var gap = n >= 3 ? 134 : 160;
+    var startX = 168;
+    var arr = [];
+    for (var i = 0; i < n; i++){
+      arr.push({ key: keys[i], x: startX + i * gap, y: 400, w: 92, h: 104 });
+    }
+    return arr;
+  }
+
+  function hexA(hex, a){
+    var r = parseInt(hex.slice(1, 3), 16);
+    var g = parseInt(hex.slice(3, 5), 16);
+    var b = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+
+  function drawCaves(){
+    var arr = caveLayout();
+    for (var i = 0; i < arr.length; i++) drawCaveOne(arr[i], i);
+  }
+
+  function drawCaveOne(c, idx){
+    var cx = c.x, baseY = c.y;
+    var o = ORES[c.key];
+    var pulse = 0.7 + 0.3 * Math.sin(skyT * 2.6 + idx);
+
+    // 岩堆（后层）
+    ctx.fillStyle = '#4a535f';
+    ctx.beginPath();
+    ctx.moveTo(cx - 52, baseY);
+    ctx.lineTo(cx - 44, 348);
+    ctx.lineTo(cx - 12, 322);
+    ctx.lineTo(cx + 28, 326);
+    ctx.lineTo(cx + 50, 352);
+    ctx.lineTo(cx + 52, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 岩堆（前层）
+    ctx.fillStyle = '#6a7482';
+    ctx.beginPath();
+    ctx.moveTo(cx - 44, baseY);
+    ctx.lineTo(cx - 32, 356);
+    ctx.lineTo(cx + 2, 338);
+    ctx.lineTo(cx + 38, 358);
+    ctx.lineTo(cx + 44, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 洞口
+    ctx.fillStyle = '#08080e';
+    ctx.beginPath();
+    ctx.moveTo(cx - 29, baseY);
+    ctx.lineTo(cx - 29, 368);
+    ctx.quadraticCurveTo(cx, 332, cx + 29, 368);
+    ctx.lineTo(cx + 29, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 洞里透出的矿光
+    var dg = ctx.createRadialGradient(cx, baseY, 3, cx, baseY, 46);
+    dg.addColorStop(0, hexA(o.color, 0.5 * pulse));
+    dg.addColorStop(1, hexA(o.color, 0));
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.moveTo(cx - 27, baseY);
+    ctx.lineTo(cx - 27, 370);
+    ctx.quadraticCurveTo(cx, 336, cx + 27, 370);
+    ctx.lineTo(cx + 27, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 洞口石框
+    ctx.strokeStyle = '#8b95a3';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 29, baseY);
+    ctx.lineTo(cx - 29, 368);
+    ctx.quadraticCurveTo(cx, 332, cx + 29, 368);
+    ctx.lineTo(cx + 29, baseY);
+    ctx.stroke();
+
+    // 洞里那一块矿石
+    drawGem(cx, 380, 11, o.color, o.dark, pulse);
+
+    // 矿洞上方的名牌
+    ctx.fillStyle = 'rgba(8,18,34,.8)';
+    roundRectPx(cx - 33, 296, 66, 17, 5);
+    ctx.fill();
+    ctx.fillStyle = o.color;
+    ctx.font = 'bold 10px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(o.name, cx, 308);
+    ctx.textAlign = 'left';
+
+    // 洞口碎石
+    for (var r = 0; r < 3; r++){
+      px(cx - 44 + r * 7, 396 - (r % 2) * 4, 7, 5,
+        r % 2 ? '#7f8a99' : '#6a7482');
+      px(cx + 24 + r * 7, 396 - (r % 2) * 5, 7, 5,
+        r % 2 ? '#6a7482' : '#7f8a99');
+    }
+  }
+
+  // ---- 小房子：红砖、黄窗、黑门，配色沿用 ----
+  function drawSmallHouse(x, y, w, h, label){
+    ctx.fillStyle = 'rgba(0,0,0,.16)';
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + 4, w * 0.55, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 墙
+    px(x, y - h, w, h, '#c0392b');
+    for (var row = 0; row < Math.floor(h / 13); row++){
+      var ry = y - h + row * 13;
+      px(x, ry, w, 1.2, 'rgba(120,32,22,.5)');
+      var off = (row % 2) * 18;
+      for (var col = 0; col < Math.ceil(w / 36); col++){
+        var bx = x + off + col * 36;
+        if (bx > x + 2 && bx < x + w - 2){
+          px(bx, ry, 1.2, 13, 'rgba(120,32,22,.5)');
+        }
+      }
+    }
+    px(x, y - h, w, 2.5, 'rgba(255,180,160,.32)');
+
+    // 屋顶
+    ctx.fillStyle = '#8b2f24';
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y - h + 1);
+    ctx.lineTo(x + w / 2, y - h - 38);
+    ctx.lineTo(x + w + 12, y - h + 1);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,120,100,.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y - h - 38);
+    ctx.lineTo(x + w + 11, y - h + 1);
+    ctx.stroke();
+
+    // 黄窗
+    px(x + 13, y - h + 17, 26, 23, '#ffd166');
+    px(x + 13, y - h + 17, 26, 3, '#fff0bd');
+    px(x + 25.5, y - h + 17, 1.6, 23, '#6b3a2a');
+    px(x + 13, y - h + 27, 26, 1.6, '#6b3a2a');
+
+    // 黑门
+    px(x + w - 40, y - 42, 24, 42, '#4a2a20');
+    px(x + w - 37, y - 39, 18, 39, '#101014');
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(x + w - 23, y - 21, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 招牌
+    if (label){
+      ctx.fillStyle = 'rgba(8,18,34,.82)';
+      roundRectPx(x - 8, y - h - 60, w + 16, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 10px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + w / 2, y - h - 48);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function drawHomestead(){
+    // 三栋一样大：自己的家 + 两个邻居
+    drawSmallHouse(596, 400, 108, 104, '矿工之家');
+    drawSmallHouse(716, 400, 108, 104, '隔壁老李');
+    drawSmallHouse(836, 400, 108, 104, '老赵');
+  }
+
+  function drawCaveOld(){
+    var cx = 190, baseY = 400;
+
+    // 后层岩体（暗）
+    ctx.fillStyle = '#4a535f';
+    ctx.beginPath();
+    ctx.moveTo(24, baseY);
+    ctx.lineTo(62, 306);
+    ctx.lineTo(132, 246);
+    ctx.lineTo(232, 238);
+    ctx.lineTo(316, 292);
+    ctx.lineTo(356, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 前层岩体
+    ctx.fillStyle = '#6a7482';
+    ctx.beginPath();
+    ctx.moveTo(44, baseY);
+    ctx.lineTo(84, 318);
+    ctx.lineTo(152, 268);
+    ctx.lineTo(238, 282);
+    ctx.lineTo(306, 322);
+    ctx.lineTo(330, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 亮面
+    ctx.fillStyle = '#7f8a99';
+    ctx.beginPath();
+    ctx.moveTo(84, 318);
+    ctx.lineTo(152, 268);
+    ctx.lineTo(198, 274);
+    ctx.lineTo(140, 354);
+    ctx.closePath(); ctx.fill();
+
+    // 岩体裂纹
+    ctx.strokeStyle = 'rgba(38,44,54,.38)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(96, 392); ctx.lineTo(126, 330); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(286, 386); ctx.lineTo(268, 330); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(210, 250); ctx.lineTo(232, 286); ctx.stroke();
+
+    // 洞口
+    ctx.fillStyle = '#08080e';
+    ctx.beginPath();
+    ctx.moveTo(cx - 78, baseY);
+    ctx.lineTo(cx - 78, 360);
+    ctx.quadraticCurveTo(cx, 296, cx + 78, 360);
+    ctx.lineTo(cx + 78, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 洞内深处的紫光
+    var dg = ctx.createRadialGradient(cx, 396, 8, cx, 396, 104);
+    dg.addColorStop(0, 'rgba(126,96,226,.42)');
+    dg.addColorStop(0.6, 'rgba(90,64,180,.18)');
+    dg.addColorStop(1, 'rgba(90,64,180,0)');
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.moveTo(cx - 76, baseY);
+    ctx.lineTo(cx - 76, 362);
+    ctx.quadraticCurveTo(cx, 300, cx + 76, 362);
+    ctx.lineTo(cx + 76, baseY);
+    ctx.closePath(); ctx.fill();
+
+    // 洞口岩石框
+    ctx.strokeStyle = '#8b95a3';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 78, baseY);
+    ctx.lineTo(cx - 78, 360);
+    ctx.quadraticCurveTo(cx, 296, cx + 78, 360);
+    ctx.lineTo(cx + 78, baseY);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,214,230,.35)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 74, baseY);
+    ctx.lineTo(cx - 74, 360);
+    ctx.quadraticCurveTo(cx, 301, cx + 74, 360);
+    ctx.lineTo(cx + 74, baseY);
+    ctx.stroke();
+
+    // 洞口内壁的矿石（沿拱形内缘分布）
+    var keys = levelConf().ores;
+    for (var k = 0; k < 4; k++){
+      var o = ORES[keys[k % keys.length]];
+      var ang = Math.PI * 1.12 + (k / 3) * Math.PI * 0.76;
+      var ox = cx + Math.cos(ang) * 64;
+      var oy = 384 + Math.sin(ang) * 60;
+      var pulse = 0.7 + 0.3 * Math.sin(skyT * 3 + k);
+      drawGem(ox, oy, 9, o.color, o.dark, pulse);
+    }
+
+    // 洞口两侧的碎石堆
+    for (var r = 0; r < 5; r++){
+      var rx = 96 + r * 9;
+      var ry = 396 - (r % 3) * 5;
+      px(rx, ry, 8, 6, r % 2 ? '#7f8a99' : '#6a7482');
+    }
+    for (var r2 = 0; r2 < 5; r2++){
+      var rx2 = 268 + r2 * 8;
+      var ry2 = 396 - (r2 % 2) * 5;
+      px(rx2, ry2, 8, 6, r2 % 2 ? '#6a7482' : '#7f8a99');
+    }
+
+    // 矿车
+    drawMinecart(344, 386);
+  }
+
+  function drawMinecart(x, y){
+    px(x, y, 54, 22, '#5c6470');
+    px(x + 2, y + 3, 50, 6, '#7b8592');
+    px(x + 4, y + 20, 8, 6, '#3b414a');
+    px(x + 42, y + 20, 8, 6, '#3b414a');
+    // 车里矿石
+    var L = levelConf();
+    for (var i = 0; i < 4; i++){
+      var o = ORES[L.ores[i % L.ores.length]];
+      drawGem(x + 10 + i * 11, y - 3, 6, o.color, o.dark, 0.85);
+    }
+  }
+
+  // 宝石绘制
+  function drawGem(x, y, r, color, dark, alpha){
+    ctx.save();
+    ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+    g.addColorStop(0, color);
+    g.addColorStop(0.35, 'rgba(255,255,255,.05)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = (alpha === undefined ? 1 : alpha) * 0.5;
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+
+    // 六边形宝石
+    ctx.beginPath();
+    for (var i = 0; i < 6; i++){
+      var a = Math.PI / 3 * i - Math.PI / 2;
+      var px2 = x + Math.cos(a) * r;
+      var py2 = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+    }
+    ctx.closePath();
+    ctx.fillStyle = dark;
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 亮面
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r * 0.62, y - r * 0.28);
+    ctx.lineTo(x, y + r * 0.1);
+    ctx.lineTo(x - r * 0.62, y - r * 0.28);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,.42)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 矿工
+  function drawMiner(x, y, mining, prog){
+    ctx.save();
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,.2)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    var bob = mining ? Math.sin(prog * 26) * 2 : Math.sin(skyT * 1.6) * 1.2;
+
+    // 腿
+    px(x - 8, y - 16, 6, 16, '#2c3e70');
+    px(x + 2, y - 16, 6, 16, '#243358');
+    // 鞋
+    px(x - 10, y - 4, 9, 5, '#1a1a20');
+    px(x + 1, y - 4, 9, 5, '#1a1a20');
+
+    // 身体（黄色工装）
+    px(x - 10, y - 36 + bob, 20, 22, '#ffd166');
+    px(x - 10, y - 36 + bob, 20, 4, '#ffe9a8');
+    px(x - 3, y - 36 + bob, 3, 22, 'rgba(180,130,20,.35)');
+
+    // 手臂
+    var armY = y - 32 + bob;
+    if (mining){
+      var sw = Math.sin(prog * 26);
+      ctx.save();
+      ctx.translate(x + 6, armY);
+      ctx.rotate(-0.9 + sw * 0.9);
+      px(0, -3, 16, 6, '#f0c060');
+      // 镐
+      px(12, -4, 4, 22, '#8d6138');
+      px(6, -8, 20, 5, '#b8c2ce');
+      px(6, -8, 8, 5, '#e2eaf4');
+      ctx.restore();
+      // 另一只手
+      px(x - 14, armY, 6, 14, '#f0c060');
+    } else {
+      px(x + 8, armY, 6, 15, '#f0c060');
+      px(x - 14, armY, 6, 15, '#f0c060');
+      // 镐竖在身体右侧
+      px(x + 15, armY - 6, 4, 30, '#8d6138');
+      px(x + 7, armY - 10, 17, 5, '#b8c2ce');
+      px(x + 7, armY - 10, 6, 5, '#e2eaf4');
+    }
+
+    // 头
+    px(x - 9, y - 52 + bob, 18, 17, '#f2c9a0');
+    // 帽子
+    px(x - 11, y - 56 + bob, 22, 6, '#2f6fd0');
+    px(x - 8, y - 61 + bob, 16, 6, '#3f87f0');
+    px(x - 3, y - 60 + bob, 6, 3, '#ffd166');
+    // 眼睛
+    px(x - 5, y - 46 + bob, 3, 4, '#22303f');
+    px(x + 3, y - 46 + bob, 3, 4, '#22303f');
+    // 嘴
+    px(x - 2, y - 40 + bob, 5, 2, '#a8623f');
+
+    ctx.restore();
+  }
+
+  // 闯进来的兵
+  function drawSoldier(sd){
+    var x = sd.x, y = sd.y;
+    var bob = sd.state === 'walk' ? Math.sin(skyT * 14) * 2 : Math.sin(skyT * 2.4) * 1;
+
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, 15, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    px(x - 7, y - 16, 6, 16, sd.trim);
+    px(x + 2, y - 16, 6, 16, sd.trim);
+    px(x - 9, y - 4, 8, 5, '#171720');
+    px(x + 1, y - 4, 8, 5, '#171720');
+
+    px(x - 10, y - 40 + bob, 20, 26, sd.coat);
+    px(x - 10, y - 40 + bob, 20, 3, 'rgba(255,255,255,.16)');
+    px(x - 10, y - 21 + bob, 20, 4, sd.trim);
+
+    px(x - 8, y - 56 + bob, 16, 16, '#e8bf94');
+    px(x - 10, y - 60 + bob, 20, 7, sd.trim);
+    px(x - 8, y - 63 + bob, 16, 4, sd.coat);
+    px(x - 4, y - 50 + bob, 3, 3, '#2a2a30');
+    px(x + 3, y - 50 + bob, 3, 3, '#2a2a30');
+
+    if (sd.gear === 'rifle'){
+      px(x + 10, y - 34 + bob, 22, 4, '#3a3a44');
+      px(x + 27, y - 35 + bob, 7, 6, '#23232a');
+    } else if (sd.gear === 'mg'){
+      px(x + 8, y - 34 + bob, 28, 6, '#2f333c');
+      px(x + 31, y - 38 + bob, 9, 10, '#1d2026');
+      px(x + 13, y - 27 + bob, 4, 9, '#4a4f5a');
+    } else if (sd.gear === 'flame'){
+      px(x + 10, y - 36 + bob, 17, 6, '#7a4a2a');
+      px(x + 25, y - 41 + bob, 13, 12, '#5a2f16');
+      var fl = 0.55 + 0.45 * Math.sin(skyT * 10);
+      ctx.fillStyle = 'rgba(255,146,58,' + (0.45 * fl + 0.15).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x + 44, y - 35 + bob, 14 + 8 * fl, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,120,' + (0.5 * fl).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x + 40, y - 35 + bob, 7 + 4 * fl, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sd.gear === 'rocket'){
+      px(x + 8, y - 41 + bob, 30, 10, '#4a3a4a');
+      px(x + 36, y - 43 + bob, 8, 14, '#2f2430');
+      px(x + 12, y - 45 + bob, 18, 4, '#6a5a6a');
+    }
+
+    var w = 34, hpR = Math.max(0, sd.hp / sd.maxHp);
+    px(x - w / 2 - 1, y - 78, w + 2, 7, 'rgba(0,0,0,.55)');
+    px(x - w / 2, y - 77, w * hpR, 5,
+      hpR > 0.5 ? '#5fe6a0' : (hpR > 0.25 ? '#ffd166' : '#ff5a5a'));
+
+    // 名字
+    ctx.fillStyle = 'rgba(8,18,34,.78)';
+    roundRectPx(x - 22, y - 94, 44, 14, 4);
+    ctx.fill();
+    ctx.fillStyle = '#ffb0a0';
+    ctx.font = 'bold 9px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sd.name, x, y - 84);
+    ctx.textAlign = 'left';
+
+    if (sd.flash > 0){
+      ctx.globalAlpha = sd.flash * 0.55;
+      px(x - 11, y - 62, 22, 62, '#ffffff');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // 粒子
+  function spawnParticles(x, y, color, n){
+    for (var i = 0; i < n; i++){
+      particles.push({
+        x: x, y: y,
+        vx: (Math.random() - 0.5) * 200,
+        vy: -60 - Math.random() * 160,
+        life: 0.6 + Math.random() * 0.5,
+        t: 0,
+        size: 2 + Math.random() * 3,
+        color: color
+      });
+    }
+  }
+
+  function addFloater(x, y, text, color){
+    floaters.push({ x: x, y: y, text: text, color: color, t: 0, life: 1.2 });
+  }
+
+  /* ============================================================
+     五、绘制主循环
+     ============================================================ */
+
+  var lastT = 0;
+  function loop(ts){
+    if (!lastT) lastT = ts;
+    var dt = Math.min(0.05, (ts - lastT) / 1000);
+    lastT = ts;
+    skyT += dt;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt){
+    // 兵按节奏上门
+    waveTick(dt);
+
+    // 在屋里躲着的时候慢慢回血
+    if (S.indoors && S.started){
+      S.hp = Math.min(S.maxHp, S.hp + 2.5 * dt);
+      syncHud();
+    }
+
+    // 兵的行动
+    for (var si = S.soldiers.length - 1; si >= 0; si--){
+      var sd = S.soldiers[si];
+      if (sd.flash > 0) sd.flash = Math.max(0, sd.flash - dt * 3);
+      if (sd.state === 'walk'){
+        sd.x -= 130 * dt;
+        if (sd.x <= sd.targetX){ sd.x = sd.targetX; sd.state = 'fight'; }
+      } else {
+        sd.t -= dt;
+        if (sd.t <= 0){ sd.t = sd.interval; soldierAttack(sd); }
+      }
+    }
+
+    // 首饰制作（不受暂停影响）
+    if (S.craftQ){
+      var nowC = performance.now();
+      if (nowC - S.craftQ.startedAt >= S.craftQ.dur){
+        finishCraft();
+      } else {
+        var cbarEl = document.querySelector('.craftbusy .cbar i');
+        if (cbarEl){
+          var cpr = Math.min(1, (nowC - S.craftQ.startedAt) / S.craftQ.dur);
+          cbarEl.style.width = (cpr * 100) + '%';
+        }
+      }
+    }
+
+    // 粒子
+    for (var i = particles.length - 1; i >= 0; i--){
+      var p = particles[i];
+      p.t += dt;
+      if (p.t >= p.life){ particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 520 * dt;
+    }
+    // 飘字
+    for (var j = floaters.length - 1; j >= 0; j--){
+      var f = floaters[j];
+      f.t += dt;
+      if (f.t >= f.life){ floaters.splice(j, 1); continue; }
+      f.y -= 46 * dt;
+    }
+    // 挖矿进度
+    if (S.mining){
+      var now = performance.now();
+      var pr = (now - S.mining.startedAt) / (S.mining.dur || MINE_MS);
+      if (pr >= 1){
+        finishMine();
+      } else {
+        var card = document.querySelector('.ore[data-ore="' + S.mining.key + '"]');
+        if (card){
+          var bar = card.querySelector('.prog');
+          if (bar) bar.style.width = (pr * 100) + '%';
+        }
+        // 挖掘粒子
+        if (Math.random() < 0.5){
+          var o = ORES[S.mining.key];
+          spawnParticles(190 + (Math.random() - 0.5) * 70, 385, o.color, 1);
+        }
+      }
+    }
+  }
+
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+
+    // 震动
+    if (shakeT > 0){
+      var s = shakeT * 5;
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+      shakeT = Math.max(0, shakeT - 0.06);
+    } else {
+      ctx.save();
+    }
+
+    drawSky();
+
+    // 云
+    var t = skyT * 9;
+    drawCloud(((t * 0.6) % (W + 260)) - 200, 66, 1.0, 0.72);
+    drawCloud(((t * 0.38 + 420) % (W + 260)) - 200, 128, 0.75, 0.55);
+    drawCloud(((t * 0.5 + 760) % (W + 260)) - 200, 44, 0.55, 0.42);
+
+    drawMountains();
+    drawGround();
+    drawHaze();
+    drawPath();
+    drawHomestead();
+    drawCaves();
+    drawMinecart(478, 388);
+
+    // 矿工：挖矿时站在对应矿洞口，平时站在路上
+    if (S.mining){
+      var pr = (performance.now() - S.mining.startedAt) / (S.mining.dur || MINE_MS);
+      var cav = null;
+      var arr = caveLayout();
+      for (var ci = 0; ci < arr.length; ci++){
+        if (arr[ci].key === S.mining.key) cav = arr[ci];
+      }
+      drawMiner(cav ? cav.x : 190, 400, true, pr);
+    } else if (!S.indoors){
+      drawMiner(548, 438, false, 0);
+    }
+
+    // 在屋里：画面压暗一点
+    if (S.indoors){      ctx.fillStyle = 'rgba(7,14,26,.34)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 15px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('你在屋里 · 血在慢慢回 · 点房子出门', W / 2, 120);
+      ctx.textAlign = 'left';
+    }
+
+    // 闯进来的兵
+    for (var si2 = 0; si2 < S.soldiers.length; si2++){
+      drawSoldier(S.soldiers[si2]);
+    }
+
+    // 粒子
+    for (var i = 0; i < particles.length; i++){
+      var p = particles[i];
+      ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // 飘字
+    ctx.textAlign = 'center';
+    for (var j = 0; j < floaters.length; j++){
+      var f = floaters[j];
+      ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
+      ctx.font = 'bold 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillText(f.text, f.x + 1.5, f.y + 1.5);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+
+    // 下一波倒计时
+    if (S.started && S.nextWaveAt < 9000){
+      var left = Math.max(0, Math.ceil(S.nextWaveAt - S.elapsed));
+      ctx.fillStyle = 'rgba(8,18,34,.72)';
+      roundRectPx(W - 196, 116, 176, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffb0a0';
+      ctx.font = 'bold 12px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('下一波还有 ' + left + ' 秒', W - 30, 132);
+      ctx.textAlign = 'left';
+    }
+
+    ctx.restore();
+  }
+
+  /* ============================================================
+     六、游戏逻辑
+     ============================================================ */
+
+  function tryMine(key){
+    if (!S.started || S.mining) return;
+    var o = ORES[key];
+    if (S.gear + 1 < o.need){
+      toast('需要 ' + GEARS[o.need - 1].name + ' Lv.' + o.need + ' 才能挖');
+      return;
+    }
+    if (S.coins < o.fee){
+      toast('金币不够，进场要 ' + o.fee + ' 金币');
+      return;
+    }
+    S.coins -= o.fee;
+    S.mineCount++;
+    S.mining = { key: key, startedAt: performance.now(), dur: mineMs() };
+    syncHud();
+
+    var card = document.querySelector('.ore[data-ore="' + key + '"]');
+    if (card){
+      card.classList.add('mining');
+      var bar = card.querySelector('.prog');
+      if (bar){ bar.style.transition = 'none'; bar.style.width = '0%'; }
+    }
+    beep(180, 0.06, 'square', 0.05);
+  }
+
+  function finishMine(){
+    if (!S.mining || !S.started){ S.mining = null; return; }
+    var key = S.mining.key;
+    var o = ORES[key];
+    var gain = oreGain(key);
+    var income = Math.round(gain * o.price);
+
+    // 矿石当场折算成金币，同时留一份材料用来做首饰
+    S.store[key] = (S.store[key] || 0) + gain;
+    S.coins += income;
+
+    // 扣消耗品
+    if (S.owned.gun && S.ammo.bullet > 0) S.ammo.bullet--;
+    if (S.owned.bow && S.ammo.arrow > 0) S.ammo.arrow--;
+    if (S.owned.moto && S.ammo.oil >= 0.1) S.ammo.oil = Math.round((S.ammo.oil - 0.1) * 10) / 10;
+    S.boost = 1;
+
+    S.mining = null;
+    var card = document.querySelector('.ore[data-ore="' + key + '"]');
+    if (card){
+      card.classList.remove('mining');
+      var bar = card.querySelector('.prog');
+      if (bar){ bar.style.transition = 'none'; bar.style.width = '0%'; }
+    }
+
+    var mx = caveX(key);
+    spawnParticles(mx, 380, o.color, 16);
+    addFloater(mx, 330, '+' + income + ' 金币', '#ffd166');
+    addFloater(mx, 300, '材料 +' + gain + ' 斤', o.light);
+    shakeT = 0.5;
+    beep(660, 0.08, 'sine', 0.05);
+
+    // 挖矿时有人朝你开枪
+    if (Math.random() < 0.3) hitByGun();
+
+    syncHud();
+    renderDock();
+    renderMats();
+    checkWin();
+  }
+
+  function caveX(key){
+    var arr = caveLayout();
+    for (var i = 0; i < arr.length; i++){
+      if (arr[i].key === key) return arr[i].x;
+    }
+    return 190;
+  }
+
+  var NEIGHBORS = [
+    { name:'隔壁老李' },
+    { name:'隔壁老王' },
+    { name:'楼上老赵' }
+  ];
+
+  // 派一个兵进来
+  function spawnOne(typeId){
+    if (S.soldiers.length >= 4) return;
+    var t = null;
+    for (var i = 0; i < SOLDIERS.length; i++){ if (SOLDIERS[i].id === typeId) t = SOLDIERS[i]; }
+    if (!t) t = SOLDIERS[0];
+    S.soldiers.push({
+      id: t.id, name: t.name,
+      hp: t.hp, maxHp: t.hp,
+      dmg: t.dmg, interval: t.interval, reward: t.reward,
+      coat: t.coat, trim: t.trim, gear: t.gear,
+      x: 1020 + Math.random() * 60, y: 434,
+      targetX: 690 + Math.random() * 130,
+      t: 1.4, flash: 0, state: 'walk'
+    });
+    beep(150, 0.2, 'square', 0.05);
+  }
+
+  // 按时间表派兵
+  function waveTick(dt){
+    if (!S.started || S.paused) return;
+    S.elapsed += dt;
+    while (S.waveIdx < WAVES.length && S.elapsed >= WAVES[S.waveIdx].at){
+      var w = WAVES[S.waveIdx];
+      for (var i = 0; i < w.types.length; i++){
+        spawnOne(w.types[i]);
+      }
+      toast(w.msg + '，点他开枪打回去');
+      S.waveIdx++;
+      S.nextWaveAt = (S.waveIdx < WAVES.length) ? WAVES[S.waveIdx].at : 9999;
+    }
+  }
+
+  // 有兵闯进来（兼容旧调用）
+  function raid(){
+    spawnOne('inf');
+  }
+
+  // 兵朝你开火
+  function soldierAttack(sd){
+    if (!S.started || S.indoors) return;
+    if (sd.gear === 'flame'){
+      addFloater(sd.x + 20, sd.y - 84, '呼——', '#ff8a4c');
+      for (var i = 0; i < 3; i++){
+        setTimeout(function(){ if (S.started) hitByGun(sd.dmg, sd.name); }, i * 280);
+      }
+    } else if (sd.gear === 'rocket'){
+      addFloater(sd.x, sd.y - 96, '火箭弹！', '#ff5a5a');
+      setTimeout(function(){ if (S.started) hitByGun(sd.dmg, sd.name); }, 460);
+    } else {
+      hitByGun(sd.dmg, sd.name);
+    }
+    gunSound(0.55);
+  }
+
+  // 玩家朝兵开枪
+  function shootAt(sd){
+    if (!S.gun){ toast('先去装备里买把枪'); return; }
+    if (performance.now() < S.fireCd) return;
+
+    var g = null;
+    for (var i = 0; i < GUNS.length; i++){ if (GUNS[i].id === S.gun) g = GUNS[i]; }
+    if (!g) return;
+
+    if (S.mag <= 0){
+      S.mag = g.mag;
+      S.fireCd = performance.now() + 1600;
+      toast('换弹匣…');
+      beep(300, 0.1, 'square', 0.04);
+      return;
+    }
+    if ((S.ammo.bullet || 0) < 1){
+      toast('没子弹了，去装备里买');
+      return;
+    }
+
+    S.ammo.bullet = Math.round((S.ammo.bullet - 1) * 10) / 10;
+    S.mag--;
+    S.fireCd = performance.now() + g.cd * 1000;
+    sd.hp -= g.dmg;
+    sd.flash = 1;
+    gunSound(1);
+    addFloater(sd.x, sd.y - 96, '-' + g.dmg, '#ffd166');
+    spawnParticles(sd.x + 18, sd.y - 40, '#ffd166', 4);
+
+    if (sd.hp <= 0){
+      S.coins += sd.reward;
+      addFloater(sd.x, sd.y - 116, '+' + fmt(sd.reward) + ' 金币', '#5fe6a0');
+      spawnParticles(sd.x, sd.y - 40, '#ff5a5a', 18);
+      beep(220, 0.3, 'sawtooth', 0.05);
+      var idx = S.soldiers.indexOf(sd);
+      if (idx >= 0) S.soldiers.splice(idx, 1);
+      toast('打死一个' + sd.name + '，得了 ' + fmt(sd.reward) + ' 金币');
+    }
+    syncHud();
+    renderMats();
+  }
+
+  function hitByGun(dmgFixed, from){
+    if (S.armor && S.armor.dur > 0){
+      S.armor.dur--;
+      addFloater(548, 320, '挡下 1 发', '#5fe6a0');
+      beep(300, 0.07, 'square', 0.04);
+      if (S.armor.dur <= 0){
+        S.armor = null;
+        toast('防弹衣被打穿了');
+      }
+      syncHud();
+      return;
+    }
+
+    var dmg = dmgFixed || (2 + Math.floor(Math.random() * 3));
+    S.hp -= dmg;
+    shakeT = 1;
+    addFloater(548, 330, '-' + dmg + ' 血', '#ff6b6b');
+    beep(110, 0.16, 'sawtooth', 0.06);
+
+    if (S.hp <= 0){
+      S.hp = S.maxHp;
+      if (S.door && S.door.dur > 0){
+        S.door.dur--;
+        addFloater(548, 280, '门挡住了', '#5fe6a0');
+        if (S.door.dur <= 0){
+          toast('门被打坏了');
+          S.door = null;
+        } else {
+          toast('家门挡住了这一下，还剩 ' + S.door.dur + ' 次');
+        }
+      } else {
+        var lost = Math.round(S.coins * 0.25);
+        S.coins -= lost;
+        addFloater(548, 280, '-' + fmt(lost) + ' 金币', '#ff6b6b');
+        toast('被打倒了，损失 ' + fmt(lost) + ' 金币，血量已恢复');
+        checkWin();
+      }
+    }
+    syncHud();
+  }
+
+  function sellAll(){
+    if (S.mining) return;
+    var v = storeValue();
+    if (v <= 0){ toast('仓库是空的'); return; }
+    var before = S.coins;
+    S.coins += v;
+    S.store = {};
+    addFloater(760, 300, '+' + fmt(v) + ' 金币', '#ffd166');
+    spawnParticles(760, 340, '#ffd166', 14);
+    beep(880, 0.1, 'sine', 0.05);
+    setTimeout(function(){ beep(1180, 0.1, 'sine', 0.04); }, 70);
+    syncHud();
+    renderDock();
+    checkWin();
+  }
+
+  function buyUpgrade(){
+    if (S.mining){ toast('挖矿中，挖完再升级'); return; }
+    if (S.gear >= GEARS.length - 1){
+      toast('已经是最强装备');
+      return;
+    }
+    var cost = UPGRADE_COST[S.gear];
+    if (S.coins < cost){
+      toast('金币不够，升级要 ' + fmt(cost));
+      return;
+    }
+    S.coins -= cost;
+    S.gear++;
+    beep(520, 0.1, 'sine', 0.06);
+    setTimeout(function(){ beep(780, 0.12, 'sine', 0.05); }, 90);
+    addFloater(470, 320, '装备升级！', '#5fe6a0');
+    syncHud();
+    renderDock();
+    renderShop();
+    checkWin();
+  }
+
+  function canCraft(c){
+    if (S.coins < c.fee) return false;
+    for (var k in c.recipe){
+      if ((S.store[k] || 0) + 0.0001 < c.recipe[k]) return false;
+    }
+    return true;
+  }
+
+  function craftableCount(){
+    var n = 0;
+    for (var i = 0; i < CRAFTS.length; i++){
+      if (canCraft(CRAFTS[i])) n++;
+    }
+    return n;
+  }
+
+  function startCraft(c){
+    if (S.craftQ){ toast('工坊里正在做东西，等一下'); return; }
+    if (!canCraft(c)){ toast('材料或加工费不够'); return; }
+    for (var k in c.recipe){
+      S.store[k] = Math.max(0, (S.store[k] || 0) - c.recipe[k]);
+      if (S.store[k] < 0.001) S.store[k] = 0;
+    }
+    S.coins -= c.fee;
+    S.craftQ = { id: c.id, name: c.name, startedAt: performance.now(), dur: c.time * 1000 };
+    partsSound();
+    syncHud();
+    renderCraft();
+    renderMats();
+  }
+
+  function finishCraft(){
+    if (!S.craftQ) return;
+    var q = S.craftQ;
+    S.jewelry[q.id] = (S.jewelry[q.id] || 0) + 1;
+    S.craftQ = null;
+    addFloater(548, 300, q.name + ' 做好了', '#5fe6a0');
+    coinSound();
+    renderCraft();
+  }
+
+  function sellJewel(id, m){
+    if (!(S.jewelry[id] > 0)) return;
+    var c = null;
+    for (var i = 0; i < CRAFTS.length; i++){ if (CRAFTS[i].id === id) c = CRAFTS[i]; }
+    if (!c) return;
+    var price = m.price[id] || Math.round(c.price);
+    S.jewelry[id]--;
+    S.coins += price;
+    addFloater(548, 320, '+' + fmt(price) + ' 金币', '#ffd166');
+    beep(880, 0.1, 'sine', 0.05);
+    syncHud();
+    renderCraft();
+    checkWin();
+  }
+
+  function renderCraft(){
+    // 材料栏
+    var matRow = document.getElementById('matRow');
+    matRow.innerHTML = '';
+    Object.keys(ORES).forEach(function(k){
+      var q = Math.round((S.store[k] || 0) * 10) / 10;
+      var d = document.createElement('div');
+      d.className = 'mat' + (q > 0 ? '' : ' empty');
+      d.innerHTML = '<span class="dot" style="background:' + ORES[k].color + '"></span>' +
+        ORES[k].name + ' <b>' + q + '</b>';
+      matRow.appendChild(d);
+    });
+
+    var list = document.getElementById('craftList');
+    list.innerHTML = '';
+
+    // 正在做的
+    if (S.craftQ){
+      var pr = Math.min(1, (performance.now() - S.craftQ.startedAt) / S.craftQ.dur);
+      var busy = document.createElement('div');
+      busy.className = 'craftbusy';
+      busy.innerHTML = '正在制作：' + S.craftQ.name +
+        '<div class="cbar"><i style="width:' + (pr * 100) + '%"></i></div>';
+      list.appendChild(busy);
+    }
+
+    // 配方
+    CRAFTS.forEach(function(c){
+      var okNow = canCraft(c) && !S.craftQ;
+      var parts = [];
+      for (var k in c.recipe){
+        var have = Math.round((S.store[k] || 0) * 10) / 10;
+        parts.push(ORES[k].name + ' ' + c.recipe[k] + '斤（有 ' + have + '）');
+      }
+      var el = document.createElement('div');
+      el.className = 'craft' + (okNow ? ' can' : '');
+      el.innerHTML =
+        '<div class="cn"><div class="n">' + c.name +
+        (S.jewelry[c.id] ? ' <span style="color:#5fe6a0;font-size:11px">存了 ' + S.jewelry[c.id] + ' 件</span>' : '') +
+        '</div>' +
+        '<div class="r">' + parts.join(' + ') +
+        '<br>加工费 ' + c.fee + ' · 制作 ' + c.time + ' 秒</div></div>' +
+        '<div class="pr">' + fmt(c.price) + '<small>参考价</small></div>' +
+        '<button class="' + (okNow ? 'ok' : '') + '"' + (okNow ? '' : ' disabled') + '>' +
+        (S.craftQ ? '工坊忙' : (canCraft(c) ? '做一件' : '材料不足')) + '</button>';
+      if (okNow){
+        el.querySelector('button').addEventListener('click', function(){ startCraft(c); });
+      }
+      list.appendChild(el);
+    });
+
+    // 库存 + 三个商家报价
+    var sec = document.getElementById('jewelSec');
+    var box = document.getElementById('jewelList');
+    box.innerHTML = '';
+    var hasAny = false;
+
+    CRAFTS.forEach(function(c){
+      var n = S.jewelry[c.id] || 0;
+      if (n <= 0) return;
+      hasAny = true;
+      var row = document.createElement('div');
+      row.className = 'jewelrow';
+      var html = '<div class="jn">' + c.name + '<small>×' + n + '</small></div>';
+      S.merchants.forEach(function(m){
+        html += '<button class="mbtn" data-m="' + m.id + '" data-j="' + c.id + '">' +
+          m.name + '<b>' + fmt(m.price[c.id]) + '</b></button>';
+      });
+      row.innerHTML = html;
+      row.querySelectorAll('.mbtn').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var m = null;
+          for (var i = 0; i < S.merchants.length; i++){
+            if (S.merchants[i].id === btn.dataset.m) m = S.merchants[i];
+          }
+          if (m) sellJewel(btn.dataset.j, m);
+        });
+      });
+      box.appendChild(row);
+    });
+
+    if (sec) sec.style.display = hasAny ? 'block' : 'none';
+  }
+
+  function checkWin(){
+    if (S.resultShown) return;
+    var L = levelConf();
+    if (S.coins >= L.goal){
+      S.resultShown = true;
+      setTimeout(showResult, 240);
+    }
+  }
+
+  function showResult(){
+    if (!S.started || !S.resultShown) return;
+    S.started = false;
+
+    // 过关时，仓库里没卖掉的首饰按最高价自动结算，不让玩家白做
+    var jv = 0;
+    for (var ji = 0; ji < CRAFTS.length; ji++){
+      var jc = CRAFTS[ji];
+      var jn = S.jewelry[jc.id] || 0;
+      if (!jn) continue;
+      var best = 0;
+      for (var mi = 0; mi < MERCHANT_POOL.length; mi++){
+        best = Math.max(best, Math.round(jc.price * MERCHANT_POOL[mi].pref[jc.id]));
+      }
+      jv += best * jn;
+      S.jewelry[jc.id] = 0;
+    }
+    if (jv > 0) S.coins += jv;
+    var L = levelConf();
+    var used = Math.round((performance.now() - S.startAt) / 1000);
+    var stars = used <= 55 ? 3 : (used <= 90 ? 2 : 1);
+
+    document.getElementById('resTitle').textContent = '过关！';
+    document.getElementById('resTitle').className = 'big win';
+    document.getElementById('resStars').textContent =
+      '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars);
+    document.getElementById('resTime').textContent = used + ' 秒';
+    document.getElementById('resTimes').textContent = S.mineCount + ' 次';
+    document.getElementById('resCoins').textContent = fmt(S.coins);
+
+    var nextBtn = document.getElementById('btnNext');
+    if (S.level >= LEVELS.length - 1){
+      nextBtn.textContent = '重玩';
+      document.getElementById('resTitle').textContent = '全部通关！';
+    } else {
+      nextBtn.textContent = '下一关';
+    }
+    document.getElementById('sheetResult').classList.remove('hide');
+    document.getElementById('sheetResult').classList.add('active');
+    beep(720, 0.14, 'sine', 0.06);
+    setTimeout(function(){ beep(960, 0.2, 'sine', 0.05); }, 140);
+  }
+
+  /* ============================================================
+     七、界面
+     ============================================================ */
+
+  function syncHud(){
+    var L = levelConf();
+    document.getElementById('lvNum').textContent = L.n;
+    document.getElementById('lvName').textContent = L.name;
+    document.getElementById('coins').textContent = fmt(S.coins);
+    document.getElementById('goalTxt').textContent = fmt(L.goal);
+    document.getElementById('storeTxt').textContent = Math.round(storeTotal() * 10) / 10;
+
+    var prog = Math.min(1, (S.coins + storeValue()) / L.goal);
+    document.getElementById('goalBar').style.width = (prog * 100) + '%';
+
+    document.getElementById('gearTag').textContent =
+      GEARS[S.gear].name + ' Lv.' + (S.gear + 1);
+
+    var hpEl = document.getElementById('hpBar');
+    if (hpEl) hpEl.style.width = Math.max(0, S.hp / S.maxHp * 100) + '%';
+    var hpTx = document.getElementById('hpTxt');
+    if (hpTx) hpTx.textContent = Math.round(S.hp) + ' / ' + S.maxHp +
+      (S.indoors ? ' · 在屋里' : (S.armor ? ' · 护甲 ' + S.armor.dur : ''));
+  }
+
+  function renderDock(){
+    var L = levelConf();
+    var box = document.getElementById('oreList');
+    box.innerHTML = '';
+
+    var list = L.ores.slice().sort(function(a, b){
+      return ORES[a].price - ORES[b].price;
+    });
+
+    list.forEach(function(key){
+      var o = ORES[key];
+      var locked = S.gear + 1 < o.need;
+      var gain = oreGain(key);
+      var net = oreNet(key);
+
+      var el = document.createElement('div');
+      el.className = 'ore' + (locked ? ' locked' : '');
+      el.dataset.ore = key;
+      if (S.mining && S.mining.key === key) el.classList.add('mining');
+
+      el.innerHTML =
+        '<div class="top">' +
+          '<svg class="gem" viewBox="0 0 24 24">' +
+            '<polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="' + o.dark + '" stroke="' + o.color + '" stroke-width="1.6"/>' +
+            '<polygon points="12,2 17,7 12,12 7,7" fill="' + o.light + '" opacity=".55"/>' +
+          '</svg>' +
+          '<div><div class="nm">' + o.name + '</div>' +
+          '<div class="pz">' + o.price + ' 金币/斤</div></div>' +
+        '</div>' +
+        (locked
+          ? '<div class="lockmsg">需 ' + GEARS[o.need - 1].name + ' Lv.' + o.need + '</div>'
+          : '<div class="rows"><span>进 <b class="fee">' + o.fee + '</b> · 挖 ' + gain + ' 斤</span>' +
+            '<span>入账 <b class="gain">+' + net + '</b></span></div>') +
+        '<div class="prog"></div>';
+
+      if (!locked){
+        el.addEventListener('click', function(){ tryMine(key); });
+      }
+      box.appendChild(el);
+    });
+
+    document.getElementById('craftTag').textContent =
+      '可做 ' + craftableCount() + ' 件';
+
+    renderMats();
+  }
+
+  // 常驻材料框：显示本关每种矿存了多少，可以直接卖
+  function renderMats(){
+    var box = document.getElementById('matBarInner');
+    if (!box) return;
+    box.innerHTML = '';
+    var L = levelConf();
+    L.ores.slice().sort(function(a, b){
+      return ORES[a].price - ORES[b].price;
+    }).forEach(function(k){
+      var o = ORES[k];
+      var q = Math.round((S.store[k] || 0) * 10) / 10;
+      var cell = document.createElement('div');
+      cell.className = 'matcell';
+      cell.innerHTML =
+        '<span class="dot" style="background:' + o.color + '"></span>' +
+        '<span class="mname">' + o.name + '</span> <b>' + q + '</b>' +
+        '<button class="sellbtn"' + (q > 0 ? '' : ' disabled') + '>卖</button>';
+      if (q > 0){
+        cell.querySelector('.sellbtn').addEventListener('click', function(e){
+          e.stopPropagation();
+          sellMat(k);
+        });
+      }
+      box.appendChild(cell);
+    });
+
+    // 买过的火药、炸弹摆在这里，点一下就用
+    var boosts = [
+      { id:'powder1', name:'普通火药', n: S.ammo.powder1 || 0, mul:2, color:'#ffd166' },
+      { id:'powder2', name:'强力火药', n: S.ammo.powder2 || 0, mul:3, color:'#ffb347' },
+      { id:'powder3', name:'高档火药', n: S.ammo.powder3 || 0, mul:5, color:'#ff8a4c' },
+      { id:'bomb',    name:'炸弹',     n: S.ammo.bomb || 0,    mul:4, color:'#ff5a5a' }
+    ];
+    boosts.forEach(function(it){
+      if (it.n <= 0) return;
+      var d = document.createElement('div');
+      d.className = 'matcell usecell';
+      d.innerHTML = '<span class="dot" style="background:' + it.color + '"></span>' +
+        it.name + ' <b>' + it.n + '</b><span class="usetip">点一下用</span>';
+      d.addEventListener('click', function(){ useBoost(it.id, it.mul, it.name); });
+      box.appendChild(d);
+    });
+
+    if (S.boost > 1){
+      var bd = document.createElement('div');
+      bd.className = 'matcell boostcell';
+      bd.textContent = '已上劲 ×' + S.boost;
+      box.appendChild(bd);
+    }
+  }
+
+  function sellMat(k){
+    var q = Math.round((S.store[k] || 0) * 10) / 10;
+    if (q <= 0) return;
+    var v = Math.round(q * ORES[k].price);
+    S.coins += v;
+    S.store[k] = 0;
+    addFloater(470, 330, '+' + fmt(v) + ' 金币', '#ffd166');
+    coinSound();
+    syncHud();
+    renderMats();
+    renderCraft();
+    checkWin();
+  }
+
+  // 工具与补给
+  function buyTool(t){
+    if (S.owned[t.id]) return;
+    if (S.coins < t.price){ toast('金币不够，要 ' + fmt(t.price)); return; }
+    S.coins -= t.price;
+    S.owned[t.id] = true;
+    beep(620, 0.1, 'sine', 0.05);
+    toast('装备了 ' + t.name);
+    syncHud();
+    renderTools();
+    renderDock();
+  }
+
+  function buySupply(sp){
+    if (S.coins < sp.price){ toast('金币不够，要 ' + fmt(sp.price)); return; }
+    S.coins -= sp.price;
+    S.ammo[sp.id] = Math.round(((S.ammo[sp.id] || 0) + sp.qty) * 10) / 10;
+    beep(720, 0.08, 'sine', 0.045);
+    toast('买进 ' + sp.name + ' ' + sp.qty + ' ' + sp.unit +
+      (sp.boost ? '，点材料框右边的道具就能用' : ''));
+    syncHud();
+    renderTools();
+    renderDock();
+    renderMats();
+  }
+
+  // 手动使用火药/炸弹
+  function useBoost(id, mul, name){
+    if ((S.ammo[id] || 0) < 1){ toast('没有' + name + '了'); return; }
+    if (S.boost > 1){ toast('已经上过火药了，先挖一次矿'); return; }
+    S.ammo[id] = Math.round((S.ammo[id] - 1) * 10) / 10;
+    S.boost = mul;
+    beep(660, 0.1, 'sine', 0.05);
+    toast(name + ' 点上了，下次挖矿 ×' + mul);
+    renderDock();
+    renderMats();
+    renderTools();
+  }
+
+  function heal(){
+    if (S.hp >= S.maxHp){ toast('血是满的'); return; }
+    var cost = 300;
+    if (S.coins < cost){ toast('金币不够，住院要 ' + cost); return; }
+    S.coins -= cost;
+    S.hp = S.maxHp;
+    addFloater(548, 300, '血回满了', '#5fe6a0');
+    beep(520, 0.12, 'sine', 0.05);
+    setTimeout(function(){ beep(780, 0.12, 'sine', 0.04); }, 100);
+    syncHud();
+    renderTools();
+  }
+
+  function buyGun(g){
+    if (S.gunsOwned[g.id]){
+      S.gun = g.id;
+      S.mag = g.mag;
+      toast('换成' + g.name + '，弹匣 ' + g.mag + ' 发');
+      beep(520, 0.08, 'sine', 0.04);
+      renderTools();
+      syncHud();
+      return;
+    }
+    if (S.coins < g.price){ toast('金币不够，要 ' + fmt(g.price)); return; }
+    S.coins -= g.price;
+    S.gunsOwned[g.id] = true;
+    S.gun = g.id;
+    S.mag = g.mag;
+    beep(500, 0.1, 'sine', 0.05);
+    toast('买了' + g.name + '，已经装上，弹匣 ' + g.mag + ' 发');
+    syncHud();
+    renderTools();
+  }
+
+  function buyArmor(a){    if (S.armor && S.armor.dur > 0){ toast('先把身上这件用完'); return; }
+    if (S.coins < a.price){ toast('金币不够，要 ' + fmt(a.price)); return; }
+    S.coins -= a.price;
+    S.armor = { id: a.id, name: a.name, dur: a.dur };
+    beep(480, 0.12, 'sine', 0.05);
+    toast('穿上了 ' + a.name);
+    syncHud();
+    renderTools();
+  }
+
+  function buyDoor(d){
+    if (S.door && S.door.dur > 0){ toast('先把现在这扇门用坏'); return; }
+    if (S.coins < d.price){ toast('金币不够，要 ' + fmt(d.price)); return; }
+    S.coins -= d.price;
+    S.door = { id: d.id, name: d.name, dur: d.dur };
+    beep(380, 0.14, 'sine', 0.05);
+    toast('装上了 ' + d.name);
+    syncHud();
+    renderTools();
+  }
+
+  function sellGear(){
+    if (S.gear <= 0){ toast('已经是最低级的铁镐了'); return; }
+    var back = Math.round(UPGRADE_COST[S.gear - 1] * 0.5);
+    S.gear--;
+    S.coins += back;
+    addFloater(470, 320, '退回 ' + fmt(back) + ' 金币', '#ffd166');
+    beep(420, 0.1, 'sine', 0.05);
+    syncHud();
+    renderShop();
+    renderDock();
+  }
+
+  function renderTools(){
+    var grid = document.getElementById('toolGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    TOOLS.forEach(function(t){
+      var has = !!S.owned[t.id];
+      var d = document.createElement('div');
+      d.className = 'shopitem' + (has ? ' owned' : '');
+      d.innerHTML =
+        '<div class="sn">' + t.name + '<span class="own">' + (has ? '已装备' : '') + '</span></div>' +
+        '<div class="sd">' + t.desc + '</div>' +
+        '<button class="' + (has ? '' : 'buy') + '"' + (has ? ' disabled' : '') + '>' +
+        (has ? '已拥有' : '买 · ' + fmt(t.price) + ' 金币') + '</button>';
+      if (!has){
+        d.querySelector('button').addEventListener('click', function(){ buyTool(t); });
+      }
+      grid.appendChild(d);
+    });
+
+    SUPPLY.forEach(function(sp){
+      var q = S.ammo[sp.id] || 0;
+      var qtext = sp.id === 'oil' ? (Math.round(q * 10) / 10) + ' 斤' : q + ' ' + sp.unit;
+      var d = document.createElement('div');
+      d.className = 'shopitem';
+      d.innerHTML =
+        '<div class="sn">' + sp.name + '<span class="own">有 ' + qtext + '</span></div>' +
+        '<div class="sd">' + sp.desc + '</div>' +
+        '<button class="buy">买 ' + sp.qty + ' ' + sp.unit + ' · ' + fmt(sp.price) + '</button>';
+      d.querySelector('button').addEventListener('click', function(){ buySupply(sp); });
+      grid.appendChild(d);
+    });
+
+    // 枪
+    var gunGrid = document.getElementById('gunGrid');
+    if (gunGrid){
+      gunGrid.innerHTML = '';
+      GUNS.forEach(function(g){
+        var owned = !!S.gunsOwned[g.id];
+        var using = S.gun === g.id;
+        var b = document.createElement('button');
+        b.className = 'abtn' + (using ? ' on' : '');
+        var label = using ? '使用中' : (owned ? '换这把' : fmt(g.price) + ' 金币');
+        b.innerHTML = g.name + '<b>' + label + '</b>';
+        if (!using){
+          b.addEventListener('click', function(){ buyGun(g); });
+        }
+        gunGrid.appendChild(b);
+      });
+    }
+
+    // 护甲与家门（紧凑按钮）
+    var armGrid = document.getElementById('armorGrid');
+    if (armGrid){
+      armGrid.innerHTML = '';
+      ARMORS.forEach(function(a){
+        var on = S.armor && S.armor.id === a.id && S.armor.dur > 0;
+        var b = document.createElement('button');
+        b.className = 'abtn' + (on ? ' on' : '');
+        b.innerHTML = a.name + '<b>' + (on ? '剩 ' + S.armor.dur + ' 发' : fmt(a.price) + ' 金币') + '</b>';
+        if (!on){
+          b.addEventListener('click', function(){ buyArmor(a); });
+        }
+        armGrid.appendChild(b);
+      });
+      DOORS.forEach(function(dd){
+        var on = S.door && S.door.id === dd.id && S.door.dur > 0;
+        var b = document.createElement('button');
+        b.className = 'abtn' + (on ? ' on' : '');
+        b.innerHTML = dd.name + '<b>' + (on ? '剩 ' + S.door.dur + ' 次' : fmt(dd.price) + ' 金币') + '</b>';
+        if (!on){
+          b.addEventListener('click', function(){ buyDoor(dd); });
+        }
+        armGrid.appendChild(b);
+      });
+    }
+
+    // 医院
+    var hospGrid = document.getElementById('hospitalGrid');
+    if (hospGrid){
+      hospGrid.innerHTML = '';
+      var full = S.hp >= S.maxHp;
+      var hb = document.createElement('button');
+      hb.className = 'abtn' + (full ? ' on' : '');
+      hb.innerHTML = '医院·住院' + '<b>' + (full ? '血是满的' : '300 金币回满血') + '</b>';
+      if (!full) hb.addEventListener('click', function(){ heal(); });
+      hospGrid.appendChild(hb);
+    }
+  }
+
+  function renderShop(){
+    var g = GEARS[S.gear];
+    document.getElementById('gearName').textContent = g.name + ' Lv.' + (S.gear + 1);
+    document.getElementById('gearMul').textContent = '×' + g.mul.toFixed(1);
+
+    var nextEl = document.getElementById('gearNext');
+    var upBtn = document.getElementById('btnUpgrade');
+    if (S.gear >= GEARS.length - 1){
+      nextEl.textContent = '已经是最高等级';
+      upBtn.textContent = '已满级';
+      upBtn.disabled = true;
+      upBtn.style.opacity = '.5';
+    } else {
+      var cost = UPGRADE_COST[S.gear];
+      nextEl.textContent = '下一级：' + GEARS[S.gear + 1].name + ' Lv.' + (S.gear + 2) +
+        '（产量 ×' + GEARS[S.gear + 1].mul.toFixed(1) + '）';
+      upBtn.textContent = '升级 ' + fmt(cost);
+      upBtn.disabled = false;
+      upBtn.style.opacity = '1';
+    }
+
+    var grid = document.getElementById('gainGrid');
+    if (grid){
+      grid.innerHTML = '';
+      var L = levelConf();
+      L.ores.forEach(function(key){
+        var o = ORES[key];
+        var net = oreNet(key);
+        var d = document.createElement('div');
+        d.className = 'gain';
+        d.innerHTML = '<div class="g">' + o.name + '</div>' +
+          '<div class="v">' + (net >= 0 ? '+' : '') + net + ' /次</div>';
+        grid.appendChild(d);
+      });
+    }
+
+    renderTools();
+  }
+
+  function buildPriceTable(){
+    var tb = document.querySelector('#priceTable tbody');
+    tb.innerHTML = '';
+    Object.keys(ORES).forEach(function(k){
+      var o = ORES[k];
+      var gain = o.yld;
+      var net = Math.round(o.yld * o.price - o.fee);
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + o.name + '</td><td>' + o.price + '</td>' +
+        '<td>' + o.fee + '</td><td>' + gain + ' 斤</td>' +
+        '<td class="' + (net >= 0 ? 'hi' : 'lo') + '">' +
+        (net >= 0 ? '+' : '') + net + '</td>';
+      tb.appendChild(tr);
+    });
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3400);
+  }
+
+  function closeAllSheets(){
+    ['sheetRules', 'sheetShop', 'sheetResult', 'sheetCraft'].forEach(function(id){
+      document.getElementById(id).classList.add('hide');
+    });
+  }
+
+  /* ============================================================
+     八、音效
+     ============================================================ */
+
+  var actx = null;
+  function initAudio(){
+    if (!actx){
+      try { actx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { actx = null; }
+    }
+  }
+  function beep(freq, dur, type, gain){
+    if (!actx) return;
+    var o = actx.createOscillator();
+    var g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.05, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  }
+
+  // 枪声：低沉的砰，带一点中频的爆裂
+  function gunSound(vol){
+    if (!actx) return;
+    var dur = 0.16;
+    var n = Math.floor(actx.sampleRate * dur);
+    var buf = actx.createBuffer(1, n, actx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < n; i++){
+      var k = i / n;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.4);
+    }
+    var src = actx.createBufferSource();
+    src.buffer = buf;
+    var f = actx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    var g = actx.createGain();
+    g.gain.value = 0.34 * (vol || 1);
+    src.connect(f); f.connect(g); g.connect(actx.destination);
+    src.start();
+
+    // 低频那一下
+    var o = actx.createOscillator();
+    var og = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(48, actx.currentTime + 0.13);
+    og.gain.setValueAtTime(0.22 * (vol || 1), actx.currentTime);
+    og.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.14);
+    o.connect(og); og.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + 0.15);
+  }
+
+  // 收钱：两声上行的脆响
+  function coinSound(){
+    if (!actx) return;
+    beep(1180, 0.07, 'sine', 0.05);
+    setTimeout(function(){ beep(1560, 0.09, 'sine', 0.045); }, 60);
+  }
+
+  // 零件掉落：几下金属碰响
+  function partsSound(){
+    if (!actx) return;
+    var freqs = [820, 640, 980, 540];
+    for (var i = 0; i < 4; i++){
+      (function(f, d){
+        setTimeout(function(){ beep(f, 0.06, 'triangle', 0.035); }, d);
+      })(freqs[i], i * 55);
+    }
+  }
+
+  /* ============================================================
+     九、事件绑定与启动
+     ============================================================ */
+
+  document.getElementById('btnStart').addEventListener('click', function(){
+    initAudio();
+    document.getElementById('sheetRules').classList.add('hide');
+    startLevel(0, true);
+    setTimeout(function(){ toast('点矿石卡片或洞口开始挖矿'); }, 500);
+  });
+
+  document.getElementById('btnCraft').addEventListener('click', function(){
+    initAudio();
+    rollMerchants();
+    renderCraft();
+    document.getElementById('sheetCraft').classList.remove('hide');
+    S.paused = true;
+  });
+
+  // 直接点场景里的矿洞也能挖
+  cv.addEventListener('pointerdown', function(e){
+    if (!S.started) return;
+    var r = cv.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width * W;
+    var y = (e.clientY - r.top) / r.height * H;
+
+    // 先看有没有点到兵
+    for (var si = 0; si < S.soldiers.length; si++){
+      var sd = S.soldiers[si];
+      if (x > sd.x - 28 && x < sd.x + 28 && y > sd.y - 100 && y < sd.y + 8){
+        initAudio();
+        shootAt(sd);
+        return;
+      }
+    }
+
+    // 点自己的房子：进屋躲一躲
+    if (x > 588 && x < 712 && y > 276 && y < 404){
+      S.indoors = !S.indoors;
+      toast(S.indoors
+        ? '进屋了，外面的兵打不到你，血会慢慢回来。再点房子就出门'
+        : '出门了，小心外面的兵');
+      beep(S.indoors ? 420 : 640, 0.1, 'sine', 0.045);
+      syncHud();
+      return;
+    }
+
+    var arr = caveLayout();
+    for (var i = 0; i < arr.length; i++){
+      var c = arr[i];
+      if (x > c.x - 50 && x < c.x + 50 && y > 294 && y < 402){
+        initAudio();
+        tryMine(c.key);
+        return;
+      }
+    }
+  });
+
+  document.getElementById('btnCloseCraft').addEventListener('click', function(){
+    document.getElementById('sheetCraft').classList.add('hide');
+    S.paused = false;
+  });
+
+  document.getElementById('btnShop').addEventListener('click', function(){
+    initAudio();
+    renderShop();
+    document.getElementById('sheetShop').classList.remove('hide');
+    S.paused = true;
+  });
+
+  document.getElementById('btnCloseShop').addEventListener('click', function(){
+    document.getElementById('sheetShop').classList.add('hide');
+    S.paused = false;
+  });
+
+  document.getElementById('btnUpgrade').addEventListener('click', function(){
+    buyUpgrade();
+  });
+
+  document.getElementById('btnSellGear').addEventListener('click', function(){
+    sellGear();
+  });
+
+  document.getElementById('btnHeal').addEventListener('click', function(){
+    heal();
+  });
+
+  document.getElementById('btnQuit').addEventListener('click', function(){
+    closeAllSheets();
+    document.getElementById('sheetRules').classList.remove('hide');
+    S.started = false;
+    S.resultShown = false;
+    S.paused = false;
+  });
+
+  document.getElementById('btnNext').addEventListener('click', function(){
+    document.getElementById('sheetResult').classList.add('hide');
+    if (S.level >= LEVELS.length - 1){
+      startLevel(0, true);
+    } else {
+      startLevel(S.level + 1, false);
+    }
+  });
+
+  document.getElementById('btnExit').addEventListener('click', function(){
+    document.getElementById('sheetResult').classList.add('hide');
+    document.getElementById('sheetRules').classList.remove('hide');
+    S.started = false;
+    S.resultShown = false;
+  });
+
+  buildPriceTable();
+  resize();
+  S.coins = 0;
+  document.getElementById('coins').textContent = '0';
+  document.getElementById('lvName').textContent = LEVELS[0].name;
+  document.getElementById('goalTxt').textContent = LEVELS[0].goal;
+  renderDock();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
